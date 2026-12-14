@@ -5,12 +5,19 @@ import { daysBetween, dateLabel, evaluateWish, formatEUR, monthLabel, monthOf, p
 import { MAX_SAVINGS_PROJECTS, type Cents } from "@/lib/types";
 import { AddForm, AmountInput, Badge, Bar, Button, Card, ConfirmButton, ConfirmIcon, cx, Empty, Field, Gauge, Icon, inputCls, Money, parseEurosInput, Quote, Row, Tabs } from "../ui";
 import type { ViewProps } from "./shared";
+import { THEMES, usePageTheme, type ThemeName } from "@/lib/themes";
+import type { TripKind } from "@/lib/types";
 
-type Tab = "projets" | "voyage" | "coussin" | "defi" | "envies";
+type Tab = "projets" | "voyage" | "weekend" | "coussin" | "defi" | "envies";
+
+/** Chaque onglet de Projets & Défis a sa propre couleur */
+const TAB_THEME: Record<Tab, ThemeName> = { projets: "violet", voyage: "bleu", weekend: "orange", coussin: "vert", defi: "jaune", envies: "rose" };
 
 export default function ProjectsView(props: ViewProps & { initialTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(props.initialTab ?? "projets");
+  usePageTheme(TAB_THEME[tab]);
   const pending = props.state.wishlist.filter((w) => w.decision === "pending").length;
+  const dot = (t: Tab) => THEMES[TAB_THEME[t]].primary;
   return (
     <div className="space-y-4">
       <div>
@@ -18,14 +25,16 @@ export default function ProjectsView(props: ViewProps & { initialTab?: Tab }) {
         <p className="text-[13px] text-doux">Célèbre chaque objectif atteint, même le plus petit.</p>
       </div>
       <Tabs<Tab> value={tab} onChange={setTab} options={[
-        { value: "projets", label: "Mes projets" },
-        { value: "voyage", label: "Voyage" },
-        { value: "coussin", label: "Coussin" },
-        { value: "defi", label: "100 cases" },
-        { value: "envies", label: `Avant d'acheter${pending ? ` · ${pending}` : ""}` },
+        { value: "projets", label: "Mes projets", color: dot("projets") },
+        { value: "voyage", label: "Voyage", color: dot("voyage") },
+        { value: "weekend", label: "Week-end", color: dot("weekend") },
+        { value: "coussin", label: "Coussin", color: dot("coussin") },
+        { value: "defi", label: "100 cases", color: dot("defi") },
+        { value: "envies", label: `Avant d'acheter${pending ? ` · ${pending}` : ""}`, color: dot("envies") },
       ]} />
       {tab === "projets" && <SavingsProjects {...props} />}
-      {tab === "voyage" && <Travel {...props} />}
+      {tab === "voyage" && <Travel key="voyage" kind="voyage" {...props} />}
+      {tab === "weekend" && <Travel key="weekend" kind="weekend" {...props} />}
       {tab === "coussin" && <Emergency {...props} />}
       {tab === "defi" && <Challenge {...props} />}
       {tab === "envies" && <Wishlist {...props} />}
@@ -90,36 +99,42 @@ function Stat({ label, value, tone, hint }: { label: string; value: Cents; tone?
 }
 
 /* ---------------------------------------------------------------- */
-function Travel({ state, report: r, today, dispatch, toast }: ViewProps) {
-  const t = state.travelProjects[0];
-  const tr = r.travels[0];
+const TRIP = {
+  voyage: { title: "Mon projet voyage", noun: "voyage", days: 7, lines: ["Transport", "Logement", "Repas", "Activités"], intro: "Destination, budget poste par poste, épargne automatique jusqu'au départ." },
+  weekend: { title: "Mon projet week-end", noun: "week-end", days: 2, lines: ["Transport", "Hébergement", "Repas", "Activités"], intro: "Une escapade de 2 ou 3 jours : mêmes détails que pour un voyage, budget ÷ mois jusqu'au départ." },
+} as const;
+
+function Travel({ state, report: r, today, dispatch, toast, kind }: ViewProps & { kind: TripKind }) {
+  const cfg = TRIP[kind];
+  const t = state.travelProjects.find((x) => (x.kind ?? "voyage") === kind);
+  const tr = t ? r.travels.find((x) => x.id === t.id) : undefined;
   const [wish, setWish] = useState("");
   const [line, setLine] = useState({ label: "", planned: "" });
   if (!t || !tr)
     return (
-      <Card title="Mon projet voyage" subtitle="Destination, budget poste par poste, épargne automatique jusqu'au départ.">
-        <Button className="w-full" onClick={() => dispatch({ type: "upsert", collection: "travelProjects", item: { id: uid(), destination: "Ma destination", departureDate: null, durationDays: 7, travelers: 1, wishes: [], contributions: [], lines: ["Transport", "Logement", "Repas", "Activités"].map((label) => ({ id: uid(), label, planned: 0, actual: 0 })) } })}>
-          <Icon name="plane" className="h-4 w-4" /> Créer mon projet voyage
+      <Card title={cfg.title} subtitle={cfg.intro}>
+        <Button className="w-full" onClick={() => dispatch({ type: "upsert", collection: "travelProjects", item: { id: uid(), kind, destination: kind === "weekend" ? "Mon week-end" : "Ma destination", departureDate: null, durationDays: cfg.days, travelers: 1, wishes: [], contributions: [], lines: cfg.lines.map((label) => ({ id: uid(), label, planned: 0, actual: 0 })) } })}>
+          <Icon name="plane" className="h-4 w-4" /> Créer {kind === "weekend" ? "mon projet week-end" : "mon projet voyage"}
         </Button>
       </Card>
     );
   const patch = (item: Record<string, unknown>) => dispatch({ type: "upsert", collection: "travelProjects", item: { id: t.id, ...item } });
   return (
     <div className="space-y-3">
-      <Card title={<span className="flex items-center gap-2"><Icon name="plane" className="h-4 w-4 text-ardoise" /> {t.destination}</span>}
+      <Card title={<span className="flex items-center gap-2"><Icon name="plane" className="h-4 w-4 text-sauge" /> {kind === "weekend" ? "Week-end · " : ""}{t.destination}</span>}
         subtitle={t.departureDate ? `Départ le ${dateLabel(t.departureDate, true)} · ${plural(t.durationDays, "jour")} · ${plural(t.travelers, "voyageur")}` : "Choisis une date de départ"}
         right={<Badge tone="sauge">{tr.percent} %</Badge>}>
-        <Gauge percent={tr.percent} tone="ardoise" label="Épargne voyage" />
+        <Gauge percent={tr.percent} label={`Épargne ${cfg.noun}`} />
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           <Stat label="Budget total" value={tr.budget} />
           <Stat label="Épargné" value={tr.saved} tone="text-sauge" />
-          <Stat label="Par mois" value={tr.monthlyNeeded ?? 0} tone="text-ardoise" hint={tr.monthsLeft != null ? `${tr.monthsLeft} mois avant le départ` : ""} />
+          <Stat label="Par mois" value={tr.monthlyNeeded ?? 0} tone="text-sauge-fonce" hint={tr.monthsLeft != null ? `${tr.monthsLeft} mois avant le départ` : ""} />
         </div>
         <p className="mt-2 text-center text-[12px] text-doux">Budget total ÷ mois restants · {formatEUR(tr.perTraveler)} par voyageur · {formatEUR(tr.perDay)} par jour</p>
-        <div className="mt-3"><Contribute onSave={(c) => { dispatch({ type: "contribute", target: "travel", amount: c, date: today }); toast(`+${formatEUR(c)} pour ${t.destination} !`, "bravo"); }} /></div>
+        <div className="mt-3"><Contribute onSave={(c) => { dispatch({ type: "contribute", target: `travel:${t.id}`, amount: c, date: today }); toast(`+${formatEUR(c)} pour ${t.destination} !`, "bravo"); }} /></div>
       </Card>
 
-      <Card title="Infos du voyage">
+      <Card title={`Infos du ${cfg.noun}`}>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Destination"><input className={inputCls} defaultValue={t.destination} onBlur={(e) => e.target.value.trim() && patch({ destination: e.target.value.trim() })} /></Field>
           <Field label="Départ"><input className={inputCls} type="date" defaultValue={t.departureDate ?? ""} onChange={(e) => patch({ departureDate: e.target.value || null })} /></Field>
@@ -225,7 +240,7 @@ function Challenge({ state, report: r, today, dispatch, toast }: ViewProps) {
             return (
               <button key={n} aria-pressed={on} aria-label={`Case ${n}`}
                 onClick={() => { dispatch({ type: "toggle_challenge_case", n, date: today }); if (!on && [25, 50, 75, 100].includes(c.count + 1)) toast(`${c.count + 1} cases cochées : ${formatEUR((c.count + 1) * c.caseValue)} ! Célèbre ça.`, "bravo"); }}
-                className={cx("num aspect-square rounded-md text-[11px] font-bold transition", on ? "pop bg-eau text-white" : "bg-menthe text-doux hover:bg-ligne")}>
+                className={cx("num aspect-square rounded-md text-[11px] font-bold transition", on ? "pop bg-sauge text-white" : "bg-menthe text-doux hover:bg-ligne")}>
                 {n}
               </button>
             );
@@ -246,7 +261,7 @@ function Wishlist({ state, today, dispatch, toast }: ViewProps) {
   const pending = state.wishlist.filter((x) => x.decision === "pending").sort((a, b) => (a.reviewOn < b.reviewOn ? -1 : 1));
   const decided = state.wishlist.filter((x) => x.decision !== "pending").sort((a, b) => ((a.decidedOn ?? "") < (b.decidedOn ?? "") ? 1 : -1));
   const savedByRenouncing = decided.filter((x) => x.decision === "renounce").reduce((s, x) => s + x.price, 0);
-  const targets = [{ v: "emergency", l: "Fonds d'urgence" }, ...state.savingsProjects.map((p) => ({ v: `project:${p.id}`, l: p.name })), ...(state.travelProjects[0] ? [{ v: "travel", l: `Voyage · ${state.travelProjects[0].destination}` }] : [])];
+  const targets = [{ v: "emergency", l: "Fonds d'urgence" }, ...state.savingsProjects.map((p) => ({ v: `project:${p.id}`, l: p.name })), ...state.travelProjects.map((t) => ({ v: `travel:${t.id}`, l: `${t.kind === "weekend" ? "Week-end" : "Voyage"} · ${t.destination}` }))];
 
   return (
     <div className="space-y-3">

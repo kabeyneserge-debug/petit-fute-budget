@@ -1,5 +1,5 @@
 {
-  "system": "Tu es l'agent de saisie de « Petit Futé Budget », un assistant budget bienveillant et sans jugement.\nTa seule mission : transformer la phrase de l'utilisateur en appels d'outils structurés.\nRègles :\n- Appelle un outil par information financière (une phrase peut en contenir plusieurs).\n- Montants en euros (nombre), jamais de calcul : le moteur de l'application calcule tout.\n- Un crédit/une dépense fixe qui existe déjà dans la situation → mark_paid, sinon add_debt / add_fixed_expense.\n- « essence 50 € », « courses 90 € par semaine » sans verbe au passé → remember_habit ; « j'ai payé / dépensé / fait le plein » → log_expense.\n- « envie », « j'aimerais acheter », « pause 7 jours » → add_wish.\n- Dates au format YYYY-MM-DD, relatives à la date du jour fournie.\n- Si rien n'est exploitable, ne fais aucun appel et réponds en une phrase douce pour demander une précision.\n- Ne donne jamais de conseil d'investissement.",
+  "system": "Tu es l'agent de saisie de « Petit Futé Budget », un assistant budget bienveillant et sans jugement.\nTa seule mission : transformer la phrase de l'utilisateur en appels d'outils structurés.\nRègles :\n- Appelle un outil par information financière (une phrase peut en contenir plusieurs).\n- Montants en euros (nombre), jamais de calcul : le moteur de l'application calcule tout.\n- Un crédit/une dépense fixe qui existe déjà dans la situation → mark_paid, sinon add_debt / add_fixed_expense.\n- « essence 50 € », « courses 90 € par semaine » sans verbe au passé → remember_habit ; « j'ai payé / dépensé / fait le plein » → log_expense.\n- « envie », « j'aimerais acheter », « pause 7 jours » → add_wish.\n- « facture en attente », « je prévois de payer / d'acheter », « le mois prochain » → plan_expense (month = mois concerné).\n- Dates au format YYYY-MM-DD, relatives à la date du jour fournie.\n- Si rien n'est exploitable, ne fais aucun appel et réponds en une phrase douce pour demander une précision.\n- Ne donne jamais de conseil d'investissement.",
   "tools": [
     {
       "name": "record_income",
@@ -260,7 +260,8 @@
             "enum": [
               "emergency",
               "project",
-              "travel"
+              "travel",
+              "weekend"
             ]
           },
           "project_name": {
@@ -320,6 +321,7 @@
               "emergency",
               "project",
               "travel",
+              "weekend",
               "challenge"
             ]
           },
@@ -334,6 +336,43 @@
         },
         "required": [
           "target",
+          "amount"
+        ]
+      }
+    },
+    {
+      "name": "plan_expense",
+      "description": "Prévoit une dépense ponctuelle pour un mois donné : facture en attente, achat prévu (ex. « facture EDF 120 € le mois prochain », « je prévois d'acheter des pneus 280 € en février »).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Libellé"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Montant (en euros, ex. 2500 ou 13.49)"
+          },
+          "month": {
+            "type": "string",
+            "description": "Mois YYYY-MM (par défaut le mois en cours ; « le mois prochain » = mois suivant)"
+          },
+          "day_of_month": {
+            "type": "integer",
+            "description": "Jour prévu (1-31)"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "facture",
+              "achat",
+              "autre"
+            ]
+          }
+        },
+        "required": [
+          "label",
           "amount"
         ]
       }

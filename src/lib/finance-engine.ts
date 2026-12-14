@@ -143,7 +143,7 @@ export function effectiveAllocations(state: BudgetState, month: MonthKey): Alloc
 }
 
 export function allocationTotal(a: Allocations): Cents {
-  return sum(Object.values(a.envelopes)) + a.emergency + sum(Object.values(a.projects)) + a.travel + a.challenge;
+  return sum(Object.values(a.envelopes)) + a.emergency + sum(Object.values(a.projects)) + a.travel + (a.weekend ?? 0) + a.challenge;
 }
 
 /* ------------------------------------------------------------------ */
@@ -335,7 +335,7 @@ export function travelReport(t: TravelProject, month: MonthKey) {
   const monthlyNeeded = monthsLeft ? ceilDiv(remaining, monthsLeft) : monthsLeft === 0 ? remaining : null;
   const percent = pct(saved, budget);
   return {
-    id: t.id, destination: t.destination, budget, actual, saved, remaining, monthsLeft, monthlyNeeded,
+    id: t.id, kind: t.kind ?? "voyage", destination: t.destination, budget, actual, saved, remaining, monthsLeft, monthlyNeeded,
     percent, milestones: milestones(percent),
     perTraveler: t.travelers > 0 ? Math.ceil(budget / t.travelers) : budget,
     perDay: t.durationDays > 0 ? Math.ceil(budget / t.durationDays) : budget,
@@ -388,13 +388,17 @@ export function computeMonth(state: BudgetState, month: MonthKey, today: ISODate
   const gifts = smoothedMonthly(giftsAnnual, month);
   const giftsSpent = sum(state.giftBudgets.map((g) => g.spent));
 
-  const resteAVivre = income - fixed - debts - provisions - gifts;
+  // 4 bis. Dépenses ponctuelles prévues pour ce mois (factures en attente, achats prévus)
+  const plannedLines = (state.plannedExpenses ?? []).filter((p) => p.month === month).sort((a, b) => a.dayOfMonth - b.dayOfMonth);
+  const planned = sum(plannedLines.map((p) => p.amount));
+
+  const resteAVivre = income - fixed - debts - provisions - gifts - planned;
 
   // 5. Habitudes pré-réservées
   const habitLines = state.habits.map((h) => habitReport(state, h, month));
   const habits = sum(habitLines.map((h) => h.planned));
 
-  const priorities = fixed + debts + provisions + gifts + habits;
+  const priorities = fixed + debts + provisions + gifts + planned + habits;
   const resteARepartir = income - priorities;
 
   // 6. Répartition
@@ -418,11 +422,23 @@ export function computeMonth(state: BudgetState, month: MonthKey, today: ISODate
   const projects = state.savingsProjects.map((p) => ({ ...projectReport(p, month), allocation: allocations.projects[p.id] ?? 0 }));
   const travels = state.travelProjects.map((t) => travelReport(t, month));
   const challenge = challengeReport(state);
+  // Prévision (mois futur ou salaire pas encore saisi) : on part du dernier salaire connu
+  const isForecast = incomeRecorded === 0 && incomeProjected > 0;
+  const forecast = {
+    isForecast,
+    income: incomeProjected,
+    resteAVivre: incomeProjected - fixed - debts - provisions - gifts - planned,
+    resteARepartir: incomeProjected - priorities,
+    unallocated: incomeProjected - priorities - allocated,
+  };
+
   const savingsTotal = emergency.saved + sum(projects.map((p) => p.saved)) + sum(travels.map((t) => t.saved)) + challenge.saved;
 
   // Messages bienveillants
   const alerts: { tone: "info" | "attention" | "bravo"; text: string }[] = [];
-  if (income === 0) alerts.push({ tone: "info", text: "Ajoute ton salaire du mois : tout le reste se calcule tout seul." });
+  if (income === 0 && incomeProjected > 0 && month > monthOf(today))
+    alerts.push({ tone: "info", text: `Mois à venir : tout est prévu avec ton dernier salaire (${formatEUR(incomeProjected)}). Ajoute tes factures en attente et tes achats prévus.` });
+  else if (income === 0) alerts.push({ tone: "info", text: "Ajoute ton salaire du mois : tout le reste se calcule tout seul." });
   if (income > 0 && resteARepartir < 0)
     alerts.push({ tone: "attention", text: `Tes charges prioritaires dépassent tes revenus de ${formatEUR(-resteARepartir)}. Pas de panique : on regarde ensemble ce qui peut bouger.` });
   if (income > 0 && unallocated < 0)
@@ -440,7 +456,7 @@ export function computeMonth(state: BudgetState, month: MonthKey, today: ISODate
 
   return {
     month, today, income, incomeRecorded: incomeRecorded > 0, incomeProjected,
-    fixed, fixedLines, toCancel,
+    fixed, fixedLines, toCancel, planned, plannedLines, forecast,
     debts, debtLines, debtsRemaining, freedThisMonth,
     provisions, provisionsAnnual, gifts, giftsAnnual, giftsSpent,
     resteAVivre, habits, habitLines, priorities, resteARepartir,
@@ -450,7 +466,7 @@ export function computeMonth(state: BudgetState, month: MonthKey, today: ISODate
     /** Photo de situation */
     photo: {
       revenus: income,
-      depensesFixes: fixed + provisions + gifts,
+      depensesFixes: fixed + provisions + gifts + planned,
       depensesVariables: habits + sum(envelopes.map((e) => e.budget)),
       depensesVariablesConstatees: variableSpent,
       epargneActuelle: savingsTotal,
@@ -497,13 +513,16 @@ export function computeCalendar(state: BudgetState, month: MonthKey, today: ISOD
   else if (report.incomeProjected > 0) at(payDate, { kind: "income", label: "Salaire (prévision)", amount: report.incomeProjected, projected: true });
 
   // Mises de côté le jour de paie
-  const savingsTransfer = report.allocations.emergency + sum(Object.values(report.allocations.projects)) + report.allocations.travel + report.allocations.challenge;
+  const savingsTransfer = report.allocations.emergency + sum(Object.values(report.allocations.projects)) + report.allocations.travel + (report.allocations.weekend ?? 0) + report.allocations.challenge;
   if (report.provisions + report.gifts > 0) at(payDate, { kind: "debit", label: "Provisions ÷ 12 (annuel & cadeaux)", amount: -(report.provisions + report.gifts) });
   if (savingsTransfer > 0) at(payDate, { kind: "debit", label: "Virement épargne (fonds, projets, voyage, défi)", amount: -savingsTransfer });
 
   // Prélèvements fixes & crédits (pastille corail)
   state.fixedExpenses.forEach((f) => at(dateInMonth(month, f.dayOfMonth), { kind: "debit", label: f.name, amount: -f.amount }));
   report.debtLines.filter((d) => d.active).forEach((d) => at(dateInMonth(month, d.dayOfMonth), { kind: "debit", label: `${d.name} (${d.installmentIndex}${d.totalMonths ? `/${d.totalMonths}` : ""})`, amount: -d.installment }));
+
+  // Dépenses ponctuelles prévues (factures en attente, achats)
+  report.plannedLines.forEach((p) => at(dateInMonth(month, p.dayOfMonth), { kind: "debit", label: `${p.kind === "facture" ? "Facture" : p.kind === "achat" ? "Achat prévu" : "Prévu"} : ${p.label}`, amount: -p.amount, projected: !p.done }));
 
   // Habitudes pré-réservées
   state.habits.forEach((h) => habitOccurrences(h, month).forEach((date) => at(date, { kind: "debit", label: h.name, amount: -h.amount, projected: true })));
@@ -514,7 +533,7 @@ export function computeCalendar(state: BudgetState, month: MonthKey, today: ISOD
   // Événements de vie (pastille bleu ardoise)
   state.wishlist.filter((w) => w.decision === "pending").forEach((w) => at(w.reviewOn, { kind: "event", label: `Fin de pause : ${w.item}`, amount: 0 }));
   state.giftBudgets.filter((g) => g.date).forEach((g) => at(g.date as ISODate, { kind: "event", label: `${g.occasion}${g.person ? ` – ${g.person}` : ""}`, amount: 0 }));
-  state.travelProjects.filter((t) => t.departureDate).forEach((t) => at(t.departureDate as ISODate, { kind: "event", label: `Départ : ${t.destination}`, amount: 0 }));
+  state.travelProjects.filter((t) => t.departureDate).forEach((t) => at(t.departureDate as ISODate, { kind: "event", label: `${t.kind === "weekend" ? "Week-end" : "Départ"} : ${t.destination}`, amount: 0 }));
   state.savingsProjects.filter((p) => p.targetDate).forEach((p) => at(p.targetDate as ISODate, { kind: "event", label: `Objectif : ${p.name}`, amount: 0 }));
   state.annualProvisions.filter((p) => p.dueMonth === parseMonth(month).m).forEach((p) => at(dateInMonth(month, 1), { kind: "event", label: `Échéance annuelle : ${p.name}`, amount: 0 }));
   report.debtLines.filter((d) => d.closesThisMonth).forEach((d) => at(dateInMonth(month, d.dayOfMonth), { kind: "event", label: `Dernière échéance : ${d.name}`, amount: 0 }));
@@ -554,7 +573,7 @@ export function computeYear(state: BudgetState, year: number, today: ISODate) {
     const month = `${year}-${pad(i + 1)}`;
     const r = computeMonth(state, month, today);
     const hasData = r.incomeRecorded || state.expenses.some((e) => monthOf(e.date) === month);
-    const depenses = hasData ? r.fixed + r.debts + r.provisions + r.gifts + r.habits + sum(r.freeExpenses.map((e) => e.amount)) : 0;
+    const depenses = hasData ? r.fixed + r.debts + r.provisions + r.gifts + r.planned + r.habits + sum(r.freeExpenses.map((e) => e.amount)) : 0;
     const epargne = contributionsInMonth(state, month);
     cumulative += epargne;
     return { month, revenus: r.income, depenses, epargne, cumul: cumulative, hasData, future: month > monthOf(today) };

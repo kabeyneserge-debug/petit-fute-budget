@@ -37,6 +37,8 @@ export interface Allocations {
   emergency: Cents;
   projects: Record<ID, Cents>;
   travel: Cents;
+  /** Projet week-end (facultatif : absent des anciennes sauvegardes) */
+  weekend?: Cents;
   challenge: Cents;
 }
 
@@ -142,8 +144,12 @@ export interface TravelLine {
   actual: Cents;
 }
 
+export type TripKind = "voyage" | "weekend";
+
 export interface TravelProject {
   id: ID;
+  /** « voyage » (par défaut) ou « weekend » : mêmes détails, durée plus courte */
+  kind?: TripKind;
   destination: string;
   departureDate: ISODate | null;
   durationDays: number;
@@ -182,6 +188,18 @@ export interface WishItem {
   transferTo: string | null;
 }
 
+/** Dépense ponctuelle prévue pour un mois donné : facture en attente, achat prévu… */
+export interface PlannedExpense {
+  id: ID;
+  month: MonthKey;
+  label: string;
+  amount: Cents;
+  dayOfMonth: number;
+  kind: "facture" | "achat" | "autre";
+  /** Réglée : reste comptée dans le mois, cochée dans la liste */
+  done: boolean;
+}
+
 export interface DailyExpense {
   id: ID;
   date: ISODate;
@@ -213,6 +231,7 @@ export interface BudgetState {
   wishlist: WishItem[];
   expenses: DailyExpense[];
   victories: Victory[];
+  plannedExpenses: PlannedExpense[];
 }
 
 /** Collections (tableaux) synchronisées ligne à ligne avec Supabase */
@@ -228,6 +247,7 @@ export const COLLECTION_TABLES = {
   wishlist: "wishlist_7days",
   expenses: "daily_expenses",
   victories: "victories",
+  plannedExpenses: "planned_expenses",
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTION_TABLES;

@@ -19,7 +19,7 @@ export const uid = (): ID =>
         return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
       });
 
-/** « emergency », « travel » (premier voyage) ou « project:<id> » */
+/** « emergency », « travel » (premier voyage), « weekend » (premier week-end), « travel:<id> » ou « project:<id> » */
 export type SavingsTarget = string;
 
 export type AllocationTarget =
@@ -27,6 +27,7 @@ export type AllocationTarget =
   | { kind: "emergency" }
   | { kind: "project"; id: ID }
   | { kind: "travel" }
+  | { kind: "weekend" }
   | { kind: "challenge" };
 
 export type BudgetAction =
@@ -71,7 +72,20 @@ export function createEmptyState(): BudgetState {
     wishlist: [],
     expenses: [],
     victories: [],
+    plannedExpenses: [],
   };
+}
+
+/** Complète une sauvegarde plus ancienne avec les champs ajoutés depuis */
+export function normalizeState(s: BudgetState): BudgetState {
+  const base = createEmptyState();
+  const out = { ...base, ...s, profile: { ...base.profile, ...s.profile } } as BudgetState;
+  for (const k of Object.keys(base) as (keyof BudgetState)[]) {
+    if (Array.isArray(base[k]) && !Array.isArray(out[k])) (out as unknown as Record<string, unknown>)[k] = [];
+  }
+  out.emergencyFund = { ...base.emergencyFund, ...s.emergencyFund };
+  out.challenge = { ...base.challenge, ...s.challenge };
+  return out;
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
@@ -96,9 +110,11 @@ export function ensureMonth(state: BudgetState, month: MonthKey): MonthlyBudget 
 
 function savingsBucket(state: BudgetState, target: SavingsTarget) {
   if (target === "emergency") return state.emergencyFund.contributions;
-  if (target === "travel" || target.startsWith("travel:")) {
+  if (target === "travel" || target === "weekend" || target.startsWith("travel:")) {
     const id = target.split(":")[1];
-    const t = id ? state.travelProjects.find((x) => x.id === id) : state.travelProjects[0];
+    const t = id ? state.travelProjects.find((x) => x.id === id)
+      : target === "weekend" ? state.travelProjects.find((x) => x.kind === "weekend")
+      : state.travelProjects.find((x) => x.kind !== "weekend");
     return t?.contributions ?? null;
   }
   if (target.startsWith("project:")) {
@@ -111,7 +127,7 @@ function savingsBucket(state: BudgetState, target: SavingsTarget) {
 export function applyAction(draft: BudgetState, a: BudgetAction): BudgetState {
   switch (a.type) {
     case "replace_state":
-      return structuredClone(a.state);
+      return normalizeState(structuredClone(a.state));
 
     case "record_income": {
       const mb = ensureMonth(draft, a.month);
@@ -243,7 +259,7 @@ export function applyAction(draft: BudgetState, a: BudgetAction): BudgetState {
 }
 
 export function applyActions(state: BudgetState, actions: BudgetAction[]): BudgetState {
-  let draft = structuredClone(state);
+  let draft = normalizeState(structuredClone(state));
   for (const a of actions) draft = applyAction(draft, a);
   return draft;
 }

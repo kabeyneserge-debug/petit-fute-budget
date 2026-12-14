@@ -55,10 +55,10 @@ const ShareGlyph = () => (
   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="#0A84FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" /></svg>
 );
 const AddSquareGlyph = () => (
-  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="#1F3A30" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8v8M8 12h8" /></svg>
+  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8v8M8 12h8" /></svg>
 );
 const InstallGlyph = () => (
-  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="#1F3A30" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5" /><path d="M12 7v7M9 11l3 3 3-3" /></svg>
+  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5" /><path d="M12 7v7M9 11l3 3 3-3" /></svg>
 );
 
 function Mock({ children, dark }: { children: ReactNode; dark?: boolean }) {
@@ -108,7 +108,7 @@ const DESKTOP_STEPS: Step[] = [
 ];
 
 function DesktopInstallGlyph() {
-  return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="#1F3A30" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 7v6M9.5 10.5 12 13l2.5-2.5" /></svg>;
+  return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 7v6M9.5 10.5 12 13l2.5-2.5" /></svg>;
 }
 
 function InstallGlyphLight() {

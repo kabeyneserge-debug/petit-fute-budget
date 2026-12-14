@@ -1,40 +1,60 @@
 "use client";
-import { useState } from "react";
-import { formatEUR, monthLabel } from "@/lib/finance-engine";
+import { useMemo, useState } from "react";
+import { addMonths, computeMonth, dateLabel, dateInMonth, formatEUR, monthLabel } from "@/lib/finance-engine";
 import { Badge, Card, cx, Icon, Money, Quote, Tabs } from "../ui";
 import { MonthSwitcher, type ViewProps } from "./shared";
 import { AllocationPanel, ChargesPanel, JournalPanel } from "./BudgetPanels";
+import { PAGE_THEME, usePageTheme } from "@/lib/themes";
 
 type Tab = "charges" | "repartir" | "journal";
 
 export default function HomeView(props: ViewProps) {
   const { report: r, state, month, setMonth, today, dispatch } = props;
+  usePageTheme(PAGE_THEME.accueil);
   const [tab, setTab] = useState<Tab>("charges");
   const [editGoal, setEditGoal] = useState(false);
   const [goal, setGoal] = useState(state.profile.annualGoal);
   const [why, setWhy] = useState(state.profile.annualGoalWhy);
 
+  // Mois futur (ou salaire pas encore saisi) : prévision à partir du dernier salaire connu
+  const fc = r.forecast;
+  const income = fc.isForecast ? fc.income : r.income;
+  const resteAVivre = fc.isForecast ? fc.resteAVivre : r.resteAVivre;
+  const resteARepartir = fc.isForecast ? fc.resteARepartir : r.resteARepartir;
+  const unallocated = fc.isForecast ? fc.unallocated : r.unallocated;
+  const next = addMonths(month, 1);
+  const nr = useMemo(() => computeMonth(state, next, today), [state, next, today]);
+
   const photo = [
-    { label: "Revenus du mois", value: r.photo.revenus, tone: "text-sauge" },
-    { label: "Dépenses fixes", hint: "fixes + annuel ÷ 12 + cadeaux ÷ 12", value: r.photo.depensesFixes, tone: "text-foret" },
+    { label: "Revenus du mois", hint: fc.isForecast ? "prévision : dernier salaire" : undefined, value: income, tone: "text-sauge" },
+    { label: "Dépenses fixes", hint: r.planned > 0 ? `dont ${formatEUR(r.planned)} prévus (factures, achats)` : "fixes + annuel ÷ 12 + cadeaux ÷ 12", value: r.photo.depensesFixes, tone: "text-foret" },
     { label: "Dépenses variables", hint: `dépensé : ${formatEUR(r.photo.depensesVariablesConstatees)}`, value: r.photo.depensesVariables, tone: "text-foret" },
     { label: "Épargne actuelle", value: r.photo.epargneActuelle, tone: "text-sauge" },
     { label: "Dettes à rembourser", hint: `${formatEUR(r.photo.mensualitesDettes)} / mois`, value: r.photo.dettesARembourser, tone: "text-[#a8432b]" },
-    { label: "Reste à vivre", value: r.photo.resteAVivre, tone: r.photo.resteAVivre < 0 ? "text-[#a8432b]" : "text-sauge" },
+    { label: "Reste à vivre", hint: fc.isForecast ? "prévision" : undefined, value: resteAVivre, tone: resteAVivre < 0 ? "text-[#a8432b]" : "text-sauge" },
   ];
 
   const steps = [
-    { label: "Revenus", value: r.income, kind: "in" as const },
+    { label: fc.isForecast ? "Revenus (prévision)" : "Revenus", value: income, kind: "in" as const },
     { label: "Fixes & abonnements", value: -r.fixed, kind: "out" as const },
     { label: "Dettes actives", value: -r.debts, kind: "out" as const },
     { label: "Provisions annuelles ÷ 12", value: -r.provisions, kind: "out" as const },
     { label: "Cadeaux & fêtes ÷ 12", value: -r.gifts, kind: "out" as const },
+    { label: "Dépenses prévues (factures, achats)", value: -r.planned, kind: "out" as const },
     { label: "Habitudes pré-réservées", value: -r.habits, kind: "out" as const },
-    { label: "Reste à répartir", value: r.resteARepartir, kind: "total" as const },
+    { label: "Reste à répartir", value: resteARepartir, kind: "total" as const },
     { label: "Déjà réparti", value: -r.allocated, kind: "out" as const },
-    { label: "Non réparti", value: r.unallocated, kind: "total" as const },
+    { label: "Non réparti", value: unallocated, kind: "total" as const },
   ];
-  const scale = Math.max(r.income, r.priorities, 1);
+  const scale = Math.max(income, r.priorities, 1);
+
+  // Échéances du mois prochain, visibles à l'avance
+  const upcoming = [
+    ...nr.fixedLines.map((f) => ({ day: f.dayOfMonth, label: f.name, amount: f.amount, tag: "fixe" })),
+    ...nr.debtLines.filter((d) => d.active).map((d) => ({ day: d.dayOfMonth, label: d.name, amount: d.installment, tag: "crédit" })),
+    ...nr.plannedLines.map((p) => ({ day: p.dayOfMonth, label: p.label, amount: p.amount, tag: p.kind === "facture" ? "facture" : p.kind === "achat" ? "achat" : "prévu" })),
+  ].sort((a, b) => a.day - b.day);
+  const [showAll, setShowAll] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -84,8 +104,8 @@ export default function HomeView(props: ViewProps) {
         )}
       </Card>
 
-      <Card title="La cascade du mois" subtitle={r.income > 0 ? `Calculée automatiquement dès l'entrée du salaire de ${monthLabel(month, false)}.` : "Ajoute ton salaire : je déduis tout le reste automatiquement."}
-        right={!r.incomeRecorded && r.incomeProjected > 0 ? <Badge tone="ardoise">Prévision</Badge> : undefined}>
+      <Card title="La cascade du mois" subtitle={r.income > 0 ? `Calculée automatiquement dès l'entrée du salaire de ${monthLabel(month, false)}.` : fc.isForecast ? "Prévision avec ton dernier salaire : saisis le vrai montant le jour de paie." : "Ajoute ton salaire : je déduis tout le reste automatiquement."}
+        right={fc.isForecast ? <Badge tone="ardoise">Prévision</Badge> : undefined}>
         <ol className="space-y-1.5">
           {steps.map((s) => (
             <li key={s.label} className={cx("grid grid-cols-[1fr_6.75rem] items-center gap-x-3", s.kind === "total" && "border-t border-menthe pt-1.5")}>
@@ -104,11 +124,51 @@ export default function HomeView(props: ViewProps) {
         </ol>
       </Card>
 
+      <Card title={`Aperçu de ${monthLabel(next)}`} subtitle="Tes charges du mois prochain, visibles dès maintenant pour t'organiser en avance."
+        right={<Badge tone="ardoise">À venir</Badge>}>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {[
+            { l: "Salaire prévu", v: nr.incomeRecorded ? nr.income : nr.forecast.income },
+            { l: "Charges fixes", v: nr.fixed },
+            { l: "Crédits", v: nr.debts },
+            { l: "Prévu (factures, achats)", v: nr.planned },
+            { l: "Annuel & cadeaux ÷ 12", v: nr.provisions + nr.gifts },
+            { l: "Habitudes", v: nr.habits },
+          ].map((x) => (
+            <div key={x.l} className="rounded-xl bg-menthe/70 px-1.5 py-2">
+              <p className="text-[10px] font-semibold leading-tight text-doux">{x.l}</p>
+              <Money value={x.v} className="text-[13px] font-bold" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex items-center justify-between rounded-xl bg-sauge/10 px-3 py-2.5">
+          <span className="text-[13px] font-bold text-foret">Reste à répartir prévu</span>
+          <Money value={nr.incomeRecorded ? nr.resteARepartir : nr.forecast.resteARepartir} className={cx("text-[17px] font-extrabold", (nr.incomeRecorded ? nr.resteARepartir : nr.forecast.resteARepartir) < 0 ? "text-[#a8432b]" : "text-sauge-fonce")} />
+        </div>
+        {nr.freedThisMonth.map((f) => <p key={f.id} className="mt-2 text-[12px] font-semibold text-sauge-fonce">« {f.name} » est terminé : {formatEUR(f.amount)} libérés à partir de {monthLabel(next, false)} !</p>)}
+        {upcoming.length > 0 && (
+          <ul className="mt-3 divide-y divide-menthe">
+            {(showAll ? upcoming : upcoming.slice(0, 6)).map((u, i) => (
+              <li key={i} className="flex items-center gap-2 py-1.5 text-[13px]">
+                <span className="w-14 shrink-0 text-[11px] font-semibold text-doux">{dateLabel(dateInMonth(next, u.day))}</span>
+                <span className="min-w-0 flex-1 truncate">{u.label}</span>
+                <Badge tone={u.tag === "facture" || u.tag === "crédit" ? "corail" : u.tag === "achat" ? "ardoise" : "doux"}>{u.tag}</Badge>
+                <Money value={u.amount} className="w-20 text-right font-bold" />
+              </li>
+            ))}
+          </ul>
+        )}
+        {upcoming.length > 6 && <button className="mt-1 text-[12px] font-semibold text-sauge-fonce" onClick={() => setShowAll(!showAll)}>{showAll ? "Voir moins" : `Voir les ${upcoming.length} échéances`}</button>}
+        <button onClick={() => setMonth(next)} className="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-ligne text-[13px] font-semibold text-sauge-fonce hover:bg-menthe">
+          Ouvrir {monthLabel(next, false)} pour prévoir une facture ou un achat <Icon name="right" className="h-4 w-4" />
+        </button>
+      </Card>
+
       <Quote>Chaque euro mis de côté est une promesse que tu te fais à toi-même.</Quote>
 
       <Tabs<Tab> value={tab} onChange={setTab} options={[
         { value: "charges", label: "Revenus & charges" },
-        { value: "repartir", label: `Répartir · ${formatEUR(r.unallocated)}` },
+        { value: "repartir", label: `Répartir · ${formatEUR(unallocated)}` },
         { value: "journal", label: "Journal" },
       ]} />
       {tab === "charges" && <ChargesPanel {...props} />}

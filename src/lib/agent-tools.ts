@@ -28,6 +28,7 @@ Règles :
 - Un crédit/une dépense fixe qui existe déjà dans la situation → mark_paid, sinon add_debt / add_fixed_expense.
 - « essence 50 € », « courses 90 € par semaine » sans verbe au passé → remember_habit ; « j'ai payé / dépensé / fait le plein » → log_expense.
 - « envie », « j'aimerais acheter », « pause 7 jours » → add_wish.
+- « facture en attente », « je prévois de payer / d'acheter », « le mois prochain » → plan_expense (month = mois concerné).
 - Dates au format YYYY-MM-DD, relatives à la date du jour fournie.
 - Si rien n'est exploitable, ne fais aucun appel et réponds en une phrase douce pour demander une précision.
 - Ne donne jamais de conseil d'investissement.`;
@@ -88,7 +89,7 @@ export const AGENT_TOOLS = [
   {
     name: "add_to_savings",
     description: "Enregistre un versement d'épargne vers le fonds d'urgence, un projet d'épargne ou le projet voyage.",
-    input_schema: { type: "object", properties: { target: { type: "string", enum: ["emergency", "project", "travel"] }, project_name: str("Nom du projet si target=project"), amount: money("Montant versé") }, required: ["target", "amount"] },
+    input_schema: { type: "object", properties: { target: { type: "string", enum: ["emergency", "project", "travel", "weekend"] }, project_name: str("Nom du projet si target=project"), amount: money("Montant versé") }, required: ["target", "amount"] },
   },
   {
     name: "add_savings_project",
@@ -98,7 +99,12 @@ export const AGENT_TOOLS = [
   {
     name: "set_allocation",
     description: "Répartit une partie du reste à vivre du mois vers une enveloppe (Loisirs, Shopping, Maison, Santé, Imprévus), le fonds d'urgence, un projet, le voyage ou le défi des 100 cases.",
-    input_schema: { type: "object", properties: { target: { type: "string", enum: ["envelope", "emergency", "project", "travel", "challenge"] }, name: str("Nom de l'enveloppe ou du projet"), amount: money("Montant mensuel") }, required: ["target", "amount"] },
+    input_schema: { type: "object", properties: { target: { type: "string", enum: ["envelope", "emergency", "project", "travel", "weekend", "challenge"] }, name: str("Nom de l'enveloppe ou du projet"), amount: money("Montant mensuel") }, required: ["target", "amount"] },
+  },
+  {
+    name: "plan_expense",
+    description: "Prévoit une dépense ponctuelle pour un mois donné : facture en attente, achat prévu (ex. « facture EDF 120 € le mois prochain », « je prévois d'acheter des pneus 280 € en février »).",
+    input_schema: { type: "object", properties: { label: str("Libellé"), amount: money("Montant"), month: str("Mois YYYY-MM (par défaut le mois en cours ; « le mois prochain » = mois suivant)"), day_of_month: { type: "integer", description: "Jour prévu (1-31)" }, kind: { type: "string", enum: ["facture", "achat", "autre"] } }, required: ["label", "amount"] },
   },
   {
     name: "check_challenge_cases",
@@ -237,13 +243,14 @@ export function toolCallsToActions(calls: ToolCall[], state: BudgetState, today:
       case "add_to_savings": {
         const amount = cents(i.amount);
         if (!amount) { notes.push("Versement sans montant."); break; }
-        let target: string = i.target === "travel" ? "travel" : "emergency";
+        let target: string = i.target === "travel" ? "travel" : i.target === "weekend" ? "weekend" : "emergency";
         if (i.target === "project") {
           const p = findByName(working.savingsProjects, text(i.project_name), (x) => x.name) ?? working.savingsProjects[0];
           if (!p) { notes.push("Aucun projet d'épargne trouvé : versement placé sur le fonds d'urgence."); }
           else target = `project:${p.id}`;
         }
-        if (target === "travel" && !working.travelProjects.length) { notes.push("Pas encore de projet voyage : versement placé sur le fonds d'urgence."); target = "emergency"; }
+        if (target === "travel" && !working.travelProjects.some((t) => t.kind !== "weekend")) { notes.push("Pas encore de projet voyage : versement placé sur le fonds d'urgence."); target = "emergency"; }
+        if (target === "weekend" && !working.travelProjects.some((t) => t.kind === "weekend")) { notes.push("Pas encore de projet week-end : versement placé sur le fonds d'urgence."); target = "emergency"; }
         push({ type: "contribute", target, amount, date: today, note: "Saisie rapide" });
         break;
       }
@@ -266,9 +273,16 @@ export function toolCallsToActions(calls: ToolCall[], state: BudgetState, today:
           const p = findByName(working.savingsProjects, name, (x) => x.name);
           if (!p) { notes.push(`Projet « ${name} » introuvable.`); break; }
           push({ type: "set_allocation", month, target: { kind: "project", id: p.id }, amount });
-        } else if (i.target === "emergency" || i.target === "travel" || i.target === "challenge") {
+        } else if (i.target === "emergency" || i.target === "travel" || i.target === "weekend" || i.target === "challenge") {
           push({ type: "set_allocation", month, target: { kind: i.target }, amount });
         }
+        break;
+      }
+      case "plan_expense": {
+        const amount = cents(i.amount); const label = cap(text(i.label));
+        if (!amount || !label) { notes.push("Dépense à prévoir incomplète (libellé et montant)."); break; }
+        const kind = i.kind === "achat" || i.kind === "autre" ? i.kind : "facture";
+        push({ type: "upsert", collection: "plannedExpenses", item: { id: uid(), month: isMonth(i.month) ? i.month : month, label, amount, dayOfMonth: int(i.day_of_month, 1, 31) ?? working.profile.payDay, kind, done: false } });
         break;
       }
       case "check_challenge_cases": {
@@ -321,7 +335,7 @@ export function describeActions(actions: BudgetAction[], before: BudgetState, af
       case "add_wish": out.push(`« ${a.item} » (${formatEUR(a.price)}) part en pause jusqu'au ${dateLabel(addDays(a.date, PAUSE_DAYS))} (J+7).`); break;
       case "contribute": out.push(`+${formatEUR(a.amount)} mis de côté. Chaque euro mis de côté est une promesse que tu te fais à toi-même.`); break;
       case "toggle_challenge_case": break;
-      case "set_allocation": out.push(`${formatEUR(a.amount)} réservés pour ${a.target.kind === "envelope" ? `l'enveloppe ${a.target.name}` : a.target.kind === "emergency" ? "le fonds d'urgence" : a.target.kind === "travel" ? "le voyage" : a.target.kind === "challenge" ? "le défi des 100 cases" : "ton projet"}.`); break;
+      case "set_allocation": out.push(`${formatEUR(a.amount)} réservés pour ${a.target.kind === "envelope" ? `l'enveloppe ${a.target.name}` : a.target.kind === "emergency" ? "le fonds d'urgence" : a.target.kind === "travel" ? "le voyage" : a.target.kind === "weekend" ? "le week-end" : a.target.kind === "challenge" ? "le défi des 100 cases" : "ton projet"}.`); break;
       case "patch_profile": if (a.patch.annualGoal) out.push(`Objectif de l'année : « ${a.patch.annualGoal} ».`); break;
       case "upsert": {
         const it = a.item as Record<string, unknown>;
@@ -336,6 +350,7 @@ export function describeActions(actions: BudgetAction[], before: BudgetState, af
         if (a.collection === "expenses") out.push(`Dépense notée : ${it.description} ${formatEUR(it.amount as number)} (${it.category}).`);
         if (a.collection === "savingsProjects") out.push(`Nouveau projet « ${it.name} » : objectif ${formatEUR(it.target as number)}.`);
         if (a.collection === "victories") out.push(`Victoire ajoutée : « ${it.title} ». Célèbre-la !`);
+        if (a.collection === "plannedExpenses") out.push(`${it.kind === "achat" ? "Achat prévu" : it.kind === "facture" ? "Facture à prévoir" : "Dépense prévue"} : « ${it.label} » ${formatEUR(it.amount as number)} en ${monthLabel(it.month as string)}, le ${it.dayOfMonth}.`);
         break;
       }
       default: break;
@@ -377,7 +392,9 @@ export function summarizeForAgent(state: BudgetState, today: ISODate) {
     dettes: state.debts.map((d) => ({ nom: d.name, mensualite: e(d.monthlyPayment) })),
     habitudes: state.habits.map((h) => ({ nom: h.name, montant: e(h.amount), frequence: h.frequency })),
     projets: state.savingsProjects.map((p) => p.name),
-    voyage: state.travelProjects[0]?.destination ?? null,
+    voyage: state.travelProjects.find((t) => t.kind !== "weekend")?.destination ?? null,
+    week_end: state.travelProjects.find((t) => t.kind === "weekend")?.destination ?? null,
+    depenses_prevues: (state.plannedExpenses ?? []).filter((p) => p.month >= month).map((p) => ({ libelle: p.label, mois: p.month, montant: e(p.amount) })),
     envies_en_pause: state.wishlist.filter((w) => w.decision === "pending").map((w) => w.item),
   };
 }

@@ -9,12 +9,22 @@
   --color-eau: #7AB89E;         /* secondaire : cases actives, barres */
   --color-corail: #E07A5F;      /* accent chaleureux : badges, alertes douces, victoires */
   --color-ardoise: #5C7AEA;     /* projections & graphiques */
-  --color-foret: #1F3A30;       /* texte principal */
-  --color-doux: #5A756A;        /* texte secondaire */
+  --color-foret: #2B2A35;       /* texte principal (neutre, lisible sur tous les pastels) */
+  --color-doux: #625F73;        /* texte secondaire */
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 html, body { background: var(--color-menthe); color: var(--color-foret); }
+
+/* Une couleur pastel par page : les utilitaires bg-menthe, border-ligne, bg-sauge, text-sauge-fonce, bg-eau… suivent la page ouverte */
+[data-pf="rose"] { --color-menthe: #FDF1F6; --color-ligne: #F6D3E2; --color-sauge: #C2477C; --color-sauge-fonce: #9E2F60; --color-eau: #F2A6C4; }
+[data-pf="violet"] { --color-menthe: #F5F0FE; --color-ligne: #E2D8FA; --color-sauge: #7A5AC8; --color-sauge-fonce: #5E40AA; --color-eau: #BBA8F0; }
+[data-pf="bleu"] { --color-menthe: #EEF5FD; --color-ligne: #CFE1F6; --color-sauge: #3A78C2; --color-sauge-fonce: #2A5E9E; --color-eau: #9CC3EE; }
+[data-pf="vert"] { --color-menthe: #EEF7F2; --color-ligne: #CBE5D8; --color-sauge: #2F8463; --color-sauge-fonce: #246B50; --color-eau: #8CC9AE; }
+[data-pf="jaune"] { --color-menthe: #FEF9E6; --color-ligne: #F5E7B0; --color-sauge: #9A7300; --color-sauge-fonce: #7A5B00; --color-eau: #F2D46B; }
+[data-pf="orange"] { --color-menthe: #FEF2E8; --color-ligne: #F8D8C2; --color-sauge: #BF5A1A; --color-sauge-fonce: #9A4612; --color-eau: #F6B583; }
+html, body { transition: background-color .25s ease; }
+
 body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }

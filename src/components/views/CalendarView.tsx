@@ -3,11 +3,13 @@ import { useMemo, useState } from "react";
 import { computeCalendar, dateLabel, formatEUR, formatEURShort } from "@/lib/finance-engine";
 import { AmountInput, Badge, Card, cx, Empty, Money, Quote } from "../ui";
 import { MonthSwitcher, type ViewProps } from "./shared";
+import { PAGE_THEME, usePageTheme } from "@/lib/themes";
 
-const DOT = { income: "bg-sauge", debit: "bg-corail", event: "bg-ardoise" } as const;
+const DOT = { income: "#3FA37A", debit: "#E07A5F", event: "#8A6AD8" } as const;
 const WEEKDAYS = ["L", "M", "M", "J", "V", "S", "D"];
 
 export default function CalendarView({ state, month, setMonth, today, dispatch }: ViewProps) {
+  usePageTheme(PAGE_THEME.calendrier);
   const cal = useMemo(() => computeCalendar(state, month, today), [state, month, today]);
   const defaultDay = month === today.slice(0, 7) ? Number(today.slice(8)) : 1;
   const [selected, setSelected] = useState<number>(defaultDay);
@@ -29,9 +31,9 @@ export default function CalendarView({ state, month, setMonth, today, dispatch }
       <div>
         <h1 className="text-[22px] font-extrabold text-foret">Calendrier financier</h1>
         <div className="mt-1 flex flex-wrap gap-3 text-[12px] font-semibold text-doux">
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-sauge" /> Revenus</span>
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-corail" /> Prélèvements & crédits</span>
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-ardoise" /> Événements de vie</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.income }} /> Revenus</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.debit }} /> Prélèvements, crédits & prévus</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.event }} /> Événements de vie</span>
         </div>
       </div>
 
@@ -50,7 +52,7 @@ export default function CalendarView({ state, month, setMonth, today, dispatch }
                   d.isPast && selected !== d.day && "opacity-60")}>
                 <span className="num">{d.day}</span>
                 <span className="mt-0.5 flex gap-0.5">
-                  {kinds.map((k) => <i key={k} className={cx("h-1.5 w-1.5 rounded-full", DOT[k], selected === d.day && "ring-1 ring-white")} />)}
+                  {kinds.map((k) => <i key={k} className={cx("h-1.5 w-1.5 rounded-full", selected === d.day && "ring-1 ring-white")} style={{ background: DOT[k] }} />)}
                 </span>
                 <span className={cx("num mt-auto mb-0.5 text-[8.5px] font-bold leading-none", selected === d.day ? "text-white/90" : d.balance < 0 ? "text-[#a8432b]" : "text-doux")}>{Math.round(d.balance / 100)}</span>
               </button>
@@ -65,7 +67,7 @@ export default function CalendarView({ state, month, setMonth, today, dispatch }
             <ul className="space-y-2">
               {sel.events.map((e, i) => (
                 <li key={i} className="flex items-center gap-2.5">
-                  <i className={cx("h-2.5 w-2.5 shrink-0 rounded-full", DOT[e.kind])} />
+                  <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: DOT[e.kind] }} />
                   <span className="min-w-0 flex-1 truncate text-[14px]">{e.label}{e.projected && <span className="ml-1.5"><Badge tone="ardoise">prévu</Badge></span>}</span>
                   {e.amount !== 0 && <Money value={e.amount} signed className={cx("text-[14px] font-bold", e.amount > 0 ? "text-sauge" : "text-foret")} />}
                 </li>
@@ -78,9 +80,9 @@ export default function CalendarView({ state, month, setMonth, today, dispatch }
       <Card title="Solde prévisionnel jour par jour" subtitle={`Fin de mois : ${formatEUR(cal.endBalance)} · point le plus bas : ${formatEUR(cal.lowest.balance)} le ${dateLabel(cal.lowest.date)}`}>
         <svg viewBox={`0 0 ${W} ${H}`} className="h-28 w-full" role="img" aria-label="Courbe du solde prévisionnel">
           {min < 0 && <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="#E07A5F" strokeDasharray="4 4" strokeWidth="1" />}
-          <path d={`${path} L${x(values.length - 1)},${H - P} L${x(0)},${H - P} Z`} fill="#5C7AEA" opacity="0.08" />
-          <path d={path} fill="none" stroke="#5C7AEA" strokeWidth="2.2" strokeLinejoin="round" />
-          {selected <= values.length && <circle cx={x(selected - 1)} cy={y(values[selected - 1])} r="4" fill="#3B8C6E" stroke="#fff" strokeWidth="2" />}
+          <path d={`${path} L${x(values.length - 1)},${H - P} L${x(0)},${H - P} Z`} fill="var(--color-sauge)" opacity="0.10" />
+          <path d={path} fill="none" stroke="var(--color-sauge)" strokeWidth="2.2" strokeLinejoin="round" />
+          {selected <= values.length && <circle cx={x(selected - 1)} cy={y(values[selected - 1])} r="4" fill="var(--color-sauge)" stroke="#fff" strokeWidth="2" />}
         </svg>
         <div className="mt-1 flex justify-between text-[11px] text-doux"><span>1er</span><span>{formatEURShort(max)} max</span><span>{cal.days.length}</span></div>
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-menthe pt-3">

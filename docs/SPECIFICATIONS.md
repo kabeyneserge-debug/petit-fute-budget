@@ -187,3 +187,37 @@ Hors-ligne (service worker + stockage local de secours), sauvegarde différentie
 14 tables, toutes avec `user_id` (ou `id` pour `profiles`) et RLS « propriétaire uniquement » : `profiles`, `monthly_budgets`, `fixed_expenses`, `debts`, `annual_provisions`, `gift_budgets`, `recurring_habits`, `savings_projects` (max 4, garanti par déclencheur), `travel_projects`, `emergency_fund`, `challenge_100`, `wishlist_7days`, `daily_expenses`, `victories`. Fonction `delete_my_account()` (RGPD). Voir `supabase/schema.sql`.
 
 Le schéma a été exécuté sur PostgreSQL 16 avec un schéma `auth` simulé : isolation entre deux utilisateurs vérifiée (lecture, écriture, mise à jour), rôle `anon` refusé, limite de 4 projets appliquée, suppression de compte en cascade.
+
+---
+
+## 8. Évolutions v1.1
+
+### Une couleur pastel par page
+Le vert unique est remplacé par six pastels, un par page, pour une interface plus chaleureuse :
+
+| Page | Couleur | Fond | Accent |
+|---|---|---|---|
+| Accueil | Rose | `#FDF1F6` | `#C2477C` |
+| Calendrier | Bleu | `#EEF5FD` | `#3A78C2` |
+| Projets & Défis → Mes projets | Violet | `#F5F0FE` | `#7A5AC8` |
+| → Voyage | Bleu | `#EEF5FD` | `#3A78C2` |
+| → Week-end | Orange | `#FEF2E8` | `#BF5A1A` |
+| → Coussin | Vert | `#EEF7F2` | `#2F8463` |
+| → 100 cases | Jaune | `#FEF9E6` | `#9A7300` |
+| → Avant d'acheter | Rose | `#FDF1F6` | `#C2477C` |
+| Bilan 12 mois / Victoires / Règles IA / Compte | Jaune / Orange / Violet / Vert | | |
+| Page d'installation | Vert | | |
+
+Les accents gardent un contraste ≥ 4,3:1 avec le texte blanc des boutons. Le texte principal devient un gris-violet très sombre (`#2B2A35`), lisible sur tous les fonds. Techniquement, chaque page redéfinit les variables CSS du thème (`[data-pf="rose"]`…) : toute l'interface suit, y compris le logo, la barre d'état du téléphone et la barre de navigation (chaque onglet porte sa couleur, le bouton `+` est un dégradé rose → violet → bleu).
+
+### Projet week-end
+Nouvel onglet **Week-end** dans Projets & Défis, avec les mêmes détails que le voyage : destination, départ, durée, voyageurs, postes prévu vs réel, envies sur place, budget ÷ mois jusqu'au départ, jauge et versements. La répartition du mois a une ligne « Week-end » dédiée. Saisie rapide : « j'ai mis 40 € de côté pour le week-end ».
+
+### Dépenses à prévoir (factures en attente, achats prévus)
+Carte **À prévoir** dans Accueil → Revenus & charges : libellé, montant, jour, type (facture en attente / achat prévu / autre) et mois (ce mois-ci, mois prochain, +2, +3). Elles sont déduites du mois choisi dans la cascade, apparaissent dans le calendrier à leur date et se cochent une fois réglées.
+`Reste à répartir = Revenus − (Fixes + Dettes + Provisions ÷ 12 + Cadeaux ÷ 12 + Dépenses prévues + Habitudes)`
+Saisie rapide : « facture EDF en attente 120 € le mois prochain ».
+
+### Le mois prochain, visible à l'avance
+- Carte **Aperçu du mois prochain** sur l'Accueil : salaire prévu, charges fixes, crédits (avec les crédits qui se terminent), dépenses prévues, provisions, habitudes, reste à répartir prévu, et la liste datée des échéances.
+- En ouvrant un mois futur, la cascade et la photo de situation sont calculées en **prévision** à partir du dernier salaire connu (badge « Prévision »), avec toutes les charges fixes déjà affichées.

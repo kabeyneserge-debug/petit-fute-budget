@@ -24,10 +24,11 @@ export function createExampleState(today: ISODate): BudgetState {
   const projVelo = uid();
   const projOrdi = uid();
   const allocations = {
-    envelopes: { Loisirs: 10000, Shopping: 6000, Maison: 4000, Santé: 3000, Imprévus: 5000 },
-    emergency: 12000,
-    projects: { [projVelo]: 6000, [projOrdi]: 4000 },
-    travel: 8000,
+    envelopes: { Loisirs: 8000, Shopping: 4000, Maison: 3000, Santé: 3000, Imprévus: 2500 },
+    emergency: 10000,
+    projects: { [projVelo]: 6000, [projOrdi]: 3000 },
+    travel: 7000,
+    weekend: 4000,
     challenge: 2000,
   };
 
@@ -105,8 +106,15 @@ export function createExampleState(today: ISODate): BudgetState {
     { id: projOrdi, name: "Ordinateur portable", target: 120000, targetDate: `${ny}-09-30`, why: "Reprendre ma formation en ligne le soir.", contributions: ordiContribs },
   ];
 
+  const weekendContribs = [];
+  for (const mb of months.slice(-3)) {
+    const d = dateInMonth(mb.month, 2);
+    if (d <= today) weekendContribs.push({ id: uid(), date: d, amount: 4000, note: "" });
+  }
+  const nextMonth = addMonths(month, 1);
+  const in2 = addMonths(month, 2);
   s.travelProjects = [{
-    id: uid(), destination: "Lisbonne", departureDate: `${ny}-07-15`, durationDays: 7, travelers: 2,
+    id: uid(), kind: "voyage", destination: "Lisbonne", departureDate: `${ny}-07-15`, durationDays: 7, travelers: 2,
     lines: [
       { id: uid(), label: "Transport", planned: 32000, actual: 0 },
       { id: uid(), label: "Logement", planned: 49000, actual: 0 },
@@ -116,7 +124,23 @@ export function createExampleState(today: ISODate): BudgetState {
     ],
     wishes: ["Le tram 28 au lever du jour", "Pastéis de Belém encore tièdes", "Coucher de soleil au Miradouro"],
     contributions: travelContribs,
+  }, {
+    id: uid(), kind: "weekend", destination: "Annecy", departureDate: dateInMonth(in2, 14), durationDays: 2, travelers: 2,
+    lines: [
+      { id: uid(), label: "Transport", planned: 9000, actual: 0 },
+      { id: uid(), label: "Hébergement", planned: 16000, actual: 0 },
+      { id: uid(), label: "Repas", planned: 11000, actual: 0 },
+      { id: uid(), label: "Activités", planned: 6000, actual: 0 },
+    ],
+    wishes: ["Tour du lac à vélo", "Fondue au coin du feu"],
+    contributions: weekendContribs,
   }];
+
+  s.plannedExpenses = [
+    { id: uid(), month, label: "Facture garagiste en attente", amount: 7500, dayOfMonth: 18, kind: "facture", done: false },
+    { id: uid(), month: nextMonth, label: "Régularisation électricité", amount: 12000, dayOfMonth: 8, kind: "facture", done: false },
+    { id: uid(), month: in2, label: "Pneus hiver", amount: 28000, dayOfMonth: 15, kind: "achat", done: false },
+  ];
 
   s.challenge = {
     caseValue: 500,

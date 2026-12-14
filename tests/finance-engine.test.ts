@@ -221,3 +221,60 @@ describe("Edge Function de l'agent", () => {
     expect(cfg.tools).toEqual(JSON.parse(JSON.stringify(AGENT_TOOLS)));
   });
 });
+
+describe("Dépenses à prévoir, week-end et mois prochain", () => {
+  it("une facture prévue en janvier est déduite de janvier, pas de décembre", () => {
+    const s = applyActions(referenceState(), [{ type: "upsert", collection: "plannedExpenses", item: { id: "edf", month: "2027-01", label: "Facture EDF", amount: 12000, dayOfMonth: 8, kind: "facture", done: false } }]);
+    expect(computeMonth(s, M, TODAY).resteARepartir).toBe(147500);
+    const jan = computeMonth(s, "2027-01", TODAY);
+    expect(jan.planned).toBe(12000);
+    expect(computeCalendar(s, "2027-01", TODAY).days[7].events.some((e) => e.label.includes("Facture EDF"))).toBe(true);
+  });
+  it("le mois prochain est visible à l'avance : charges fixes + prévision de salaire", () => {
+    const jan = computeMonth(referenceState(), "2027-01", TODAY);
+    expect(jan.incomeRecorded).toBe(false);
+    expect(jan.fixed).toBe(73000);
+    expect(jan.forecast.isForecast).toBe(true);
+    expect(jan.forecast.income).toBe(260000);
+    // janvier : provisions 100 € (1 200 ÷ 12), cadeaux 25 €, essence 50 €
+    expect(jan.forecast.resteARepartir).toBe(260000 - 73000 - 22000 - 10000 - 2500 - 5000);
+  });
+  it("week-end : budget, épargne et répartition séparés du voyage", () => {
+    let s = applyActions(createEmptyState(), [
+      { type: "upsert", collection: "travelProjects", item: { id: "v", kind: "voyage", destination: "Lisbonne", departureDate: "2027-07-15", durationDays: 7, travelers: 2, lines: [], wishes: [], contributions: [] } },
+      { type: "upsert", collection: "travelProjects", item: { id: "w", kind: "weekend", destination: "Annecy", departureDate: "2027-02-14", durationDays: 2, travelers: 2, lines: [{ id: "1", label: "Hébergement", planned: 16000, actual: 0 }], wishes: [], contributions: [] } },
+      { type: "set_allocation", month: M, target: { kind: "weekend" }, amount: 4000 },
+    ]);
+    s = applyActions(s, [{ type: "contribute", target: "weekend", amount: 4000, date: TODAY }]);
+    const r = computeMonth(s, M, TODAY);
+    const we = r.travels.find((t) => t.kind === "weekend")!;
+    expect(we.saved).toBe(4000);
+    expect(we.monthlyNeeded).toBe(6000); // (160 − 40) ÷ 2 mois avant le départ
+    expect(r.travels.find((t) => t.kind === "voyage")!.saved).toBe(0);
+    expect(r.allocated).toBe(4000);
+  });
+  it("une ancienne sauvegarde sans « plannedExpenses » reste lisible", () => {
+    const old = { ...createEmptyState() } as Partial<BudgetState>;
+    delete old.plannedExpenses;
+    const s = applyActions(old as BudgetState, []);
+    expect(s.plannedExpenses).toEqual([]);
+    expect(computeMonth(s, M, TODAY).planned).toBe(0);
+  });
+});
+
+describe("Saisie rapide : dépenses à prévoir et week-end", () => {
+  it("« facture EDF 120 € le mois prochain » est prévue pour le mois suivant", () => {
+    const s = referenceState();
+    const { calls } = parseFrench("facture EDF en attente 120 € le mois prochain", s, TODAY);
+    expect(calls[0]).toMatchObject({ name: "plan_expense", input: { amount: 120, kind: "facture" } });
+    expect(String(calls[0].input.label)).toMatch(/EDF/);
+    const { actions } = toolCallsToActions(calls, s, TODAY);
+    const after = applyActions(s, actions);
+    expect(after.plannedExpenses[0].month).toBe("2027-01");
+    expect(computeMonth(after, "2027-01", TODAY).planned).toBe(12000);
+  });
+  it("« j'ai mis 40 € de côté pour le week-end » vise le week-end", () => {
+    const { calls } = parseFrench("j'ai mis 40 € de côté pour le week-end", createEmptyState());
+    expect(calls[0]).toMatchObject({ name: "add_to_savings", input: { target: "weekend", amount: 40 } });
+  });
+});

@@ -95,7 +95,7 @@ export async function POST(req: Request) {
       console.error("[agent] appel IA impossible, bascule sur le parseur local :", err);
     }
   }
-  if (source === "local") calls = parseFrench(text, state).calls;
+  if (source === "local") calls = parseFrench(text, state, today).calls;
 
   const { actions, notes } = toolCallsToActions(calls, state, today);
   const after = applyActions(state, actions);

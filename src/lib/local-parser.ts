@@ -5,6 +5,7 @@
  */
 import type { BudgetState } from "./types";
 import type { ToolCall } from "./agent-tools";
+import { addMonths } from "./finance-engine";
 
 const MONEY = /(\d{1,3}(?:[   .]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:€|euros?\b|eur\b|e\b)/gi;
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -38,7 +39,7 @@ function guessCategory(t: string): string {
   return "Imprévus";
 }
 
-export function parseFrench(input: string, state: BudgetState): { calls: ToolCall[]; unknown: string[] } {
+export function parseFrench(input: string, state: BudgetState, today?: string): { calls: ToolCall[]; unknown: string[] } {
   const amounts: number[] = [];
   const protectedText = input.replace(MONEY, (_m, a: string, b?: string) => {
     amounts.push(toEuros(a, b));
@@ -66,6 +67,17 @@ export function parseFrench(input: string, state: BudgetState): { calls: ToolCal
       calls.push({ name: "add_wish", input: { item, price: amount } });
       continue;
     }
+    // 1 bis. Dépenses à prévoir (facture en attente, achat prévu, mois prochain)
+    if (amount != null && /mois prochain|prochain mois|en attente|je prevois|prevoir|prevu pour|a payer en|a regler/.test(t)) {
+      const now = new Date();
+      const thisMonth = today ? today.slice(0, 7) : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const month = /mois prochain|prochain mois/.test(t) ? addMonths(thisMonth, 1) : thisMonth;
+      const kind = /facture/.test(t) ? "facture" : /achat|acheter|achete/.test(t) ? "achat" : "autre";
+      const day = clause.match(/le\s+(\d{1,2})\b/i);
+      const label = cleanName(before.replace(/je pr[ée]vois( de)?|pr[ée]voir|(une |la )?facture|d'acheter|acheter|en attente|payer|r[ée]gler/gi, " ")) || (kind === "facture" ? "Facture" : "Achat prévu");
+      calls.push({ name: "plan_expense", input: { label: kind === "facture" && !/facture/i.test(label) ? `Facture ${label}` : label, amount, month, day_of_month: day ? Number(day[1]) : undefined, kind } });
+      continue;
+    }
     // 2. Revenus
     if (/salaire|paie\b|paye\b|prime|revenu|allocation|\bcaf\b|virement recu/.test(t) && amount != null) {
       const label = /prime/.test(t) ? "Prime" : /allocation|\bcaf\b/.test(t) ? "Allocation" : /salaire|paie|paye/.test(t) ? "Salaire" : "Autre revenu";
@@ -84,9 +96,9 @@ export function parseFrench(input: string, state: BudgetState): { calls: ToolCal
       continue;
     }
     // 5. Épargne
-    if (amount != null && /(mis|mets|met|verse|place|ajoute|epargne)\b.*(cote|epargne|fonds|coussin|livret|projet|voyage)|fonds d'urgence|coussin/.test(t)) {
+    if (amount != null && /(mis|mets|met|verse|place|ajoute|epargne)\b.*(cote|epargne|fonds|coussin|livret|projet|voyage|week-?end)|fonds d'urgence|coussin/.test(t)) {
       const project = state.savingsProjects.find((p) => t.includes(norm(p.name)));
-      const target = project ? "project" : /voyage/.test(t) ? "travel" : "emergency";
+      const target = project ? "project" : /week-?end/.test(t) ? "weekend" : /voyage/.test(t) ? "travel" : "emergency";
       calls.push({ name: "add_to_savings", input: { target, amount, project_name: project?.name } });
       continue;
     }

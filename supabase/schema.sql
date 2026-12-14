@@ -166,6 +166,7 @@ create trigger savings_projects_limit before insert on public.savings_projects
 create table if not exists public.travel_projects (
   id               uuid primary key default gen_random_uuid(),
   user_id          uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  kind             text not null default 'voyage' check (kind in ('voyage','weekend')),
   destination      text not null default '' check (char_length(destination) <= 120),
   departure_date   date,
   duration_days    integer not null default 7 check (duration_days between 0 and 365),
@@ -176,6 +177,9 @@ create table if not exists public.travel_projects (
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );
+
+-- Mise à jour d'une base créée avant l'ajout des week-ends
+alter table public.travel_projects add column if not exists kind text not null default 'voyage';
 
 -- ---------------------------------------------------------------------
 -- 10. Fonds d'urgence (une ligne par utilisateur)
@@ -245,6 +249,22 @@ create table if not exists public.victories (
 );
 
 -- ---------------------------------------------------------------------
+-- 15. Dépenses à prévoir (factures en attente, achats prévus) pour un mois donné
+-- ---------------------------------------------------------------------
+create table if not exists public.planned_expenses (
+  id               uuid primary key default gen_random_uuid(),
+  user_id          uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  month            text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  label            text not null check (char_length(label) between 1 and 120),
+  amount           bigint not null check (amount >= 0),
+  day_of_month     smallint not null default 1 check (day_of_month between 1 and 31),
+  kind             text not null default 'facture' check (kind in ('facture','achat','autre')),
+  done             boolean not null default false,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
 -- Index, déclencheurs updated_at et ROW LEVEL SECURITY
 -- ---------------------------------------------------------------------
 create index if not exists daily_expenses_user_date_idx on public.daily_expenses (user_id, date);
@@ -255,7 +275,7 @@ declare
   owned text[] := array[
     'monthly_budgets','fixed_expenses','debts','annual_provisions','gift_budgets',
     'recurring_habits','savings_projects','travel_projects','emergency_fund',
-    'challenge_100','wishlist_7days','daily_expenses','victories'
+    'challenge_100','wishlist_7days','daily_expenses','victories','planned_expenses'
   ];
 begin
   -- Profils : la clé est l'id de l'utilisateur

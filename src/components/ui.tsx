@@ -110,7 +110,7 @@ export function Badge({ children, tone = "corail" }: { children: ReactNode; tone
     ardoise: "bg-ardoise/12 text-[#3149b0]",
     doux: "bg-menthe text-doux",
   }[tone];
-  return <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold", cls)}>{children}</span>;
+  return <span className={cx("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold", cls)}>{children}</span>;
 }
 
 export function Button({ children, onClick, variant = "primary", className, type = "button", disabled, small }: { children: ReactNode; onClick?: () => void; variant?: "primary" | "soft" | "ghost" | "coral" | "danger"; className?: string; type?: "button" | "submit"; disabled?: boolean; small?: boolean }) {
@@ -129,13 +129,14 @@ export function Button({ children, onClick, variant = "primary", className, type
   );
 }
 
-export function Tabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+export function Tabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; color?: string }[] }) {
   return (
     <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
       {options.map((o) => (
         <button key={o.value} onClick={() => onChange(o.value)}
-          className={cx("h-9 shrink-0 rounded-full px-4 text-[13px] font-semibold transition",
+          className={cx("flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition",
             value === o.value ? "bg-sauge text-white" : "border border-ligne bg-white text-doux")}>
+          {o.color && <i className="h-2.5 w-2.5 rounded-full ring-2 ring-white/70" style={{ background: o.color }} />}
           {o.label}
         </button>
       ))}

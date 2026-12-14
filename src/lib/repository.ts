@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BudgetState, CollectionKey, SingletonKey } from "./types";
 import { COLLECTION_TABLES, SINGLETON_TABLES } from "./types";
-import { createEmptyState } from "./actions";
+import { createEmptyState, normalizeState } from "./actions";
 
 export interface BudgetRepository {
   kind: "supabase" | "local";
@@ -96,7 +96,7 @@ export class SupabaseRepository implements BudgetRepository {
     ]);
     if (ef.data) state.emergencyFund = { ...state.emergencyFund, ...fromRow(ef.data) };
     if (ch.data) state.challenge = { ...state.challenge, ...fromRow(ch.data) };
-    return state;
+    return normalizeState(state);
   }
 
   async save(prev: BudgetState | null, next: BudgetState): Promise<void> {
@@ -148,8 +148,8 @@ export class LocalRepository implements BudgetRepository {
   async load(): Promise<BudgetState | null> {
     try {
       const raw = this.store?.getItem(LOCAL_KEY) ?? this.memory;
-      return raw ? (JSON.parse(raw) as BudgetState) : null;
-    } catch { return this.memory ? (JSON.parse(this.memory) as BudgetState) : null; }
+      return raw ? normalizeState(JSON.parse(raw) as BudgetState) : null;
+    } catch { return this.memory ? normalizeState(JSON.parse(this.memory) as BudgetState) : null; }
   }
   async save(_prev: BudgetState | null, next: BudgetState): Promise<void> {
     const raw = JSON.stringify(next);

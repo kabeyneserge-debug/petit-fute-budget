@@ -36,7 +36,7 @@ function finish(source: "ia" | "local", calls: ToolCall[], state: BudgetState, t
 }
 
 export function runLocalAgent(text: string, state: BudgetState, today: ISODate): AgentResult {
-  const { calls, unknown } = parseFrench(text, state);
+  const { calls, unknown } = parseFrench(text, state, today);
   const extra = unknown.length && calls.length ? [`Pas compris : « ${unknown.join(" », « ")} ».`] : [];
   return finish("local", calls, state, today, "", extra);
 }

@@ -16,6 +16,7 @@ import { LocalRepository, SupabaseRepository, type BudgetRepository } from "@/li
 import { getSupabase } from "@/lib/supabase";
 import { withBase } from "@/lib/base-path";
 import { agentEndpoint } from "@/lib/agent-client";
+import { PAGE_THEME, THEMES, usePageTheme } from "@/lib/themes";
 import type { BudgetState } from "@/lib/types";
 import InstallBanner from "./InstallBanner";
 import InstallGuide from "./InstallGuide";
@@ -234,16 +235,17 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-ligne bg-white/95 backdrop-blur" aria-label="Navigation principale">
         <div className="grid h-16 grid-cols-5 items-center">
-          <NavItem icon="home" label="Accueil" active={view === "accueil"} onClick={() => setView("accueil")} />
-          <NavItem icon="calendar" label="Calendrier" active={view === "calendrier"} onClick={() => setView("calendrier")} />
+          <NavItem icon="home" label="Accueil" color={THEMES[PAGE_THEME.accueil]} active={view === "accueil"} onClick={() => setView("accueil")} />
+          <NavItem icon="calendar" label="Calendrier" color={THEMES[PAGE_THEME.calendrier]} active={view === "calendrier"} onClick={() => setView("calendrier")} />
           <div className="flex justify-center">
             <button onClick={() => setQuickOpen(true)} aria-label="Saisie rapide IA"
-              className="-mt-7 grid h-16 w-16 place-items-center rounded-full bg-sauge text-white shadow-[0_8px_20px_rgba(59,140,110,0.45)] ring-4 ring-menthe transition active:scale-95 hover:bg-sauge-fonce">
+              className="-mt-7 grid h-16 w-16 place-items-center rounded-full text-white shadow-[0_8px_22px_rgba(122,90,200,0.38)] ring-4 ring-white transition active:scale-95"
+              style={{ background: `linear-gradient(135deg, ${THEMES.rose.primary}, ${THEMES.violet.primary} 50%, ${THEMES.bleu.primary})` }}>
               <Icon name="plus" className="h-8 w-8" strokeWidth={2.4} />
             </button>
           </div>
-          <NavItem icon="target" label="Projets & Défis" active={view === "projets"} onClick={() => { setProjectsTab(undefined); setView("projets"); }} />
-          <NavItem icon="chart" label="Bilan & Règles IA" active={view === "bilan"} onClick={() => setView("bilan")} />
+          <NavItem icon="target" label="Projets & Défis" color={THEMES[PAGE_THEME.projets]} active={view === "projets"} onClick={() => { setProjectsTab(undefined); setView("projets"); }} />
+          <NavItem icon="chart" label="Bilan & Règles IA" color={THEMES[PAGE_THEME.bilan]} active={view === "bilan"} onClick={() => setView("bilan")} />
         </div>
       </nav>
 
@@ -259,12 +261,16 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
 /* ================================================================== */
 
-function NavItem({ icon, label, active, onClick }: { icon: string; label: string; active: boolean; onClick: () => void }) {
+function NavItem({ icon, label, active, onClick, color }: { icon: string; label: string; active: boolean; onClick: () => void; color: { primary: string; bg: string; soft: string } }) {
   return (
     <button onClick={onClick} aria-current={active ? "page" : undefined}
-      className={cx("flex h-full flex-col items-center justify-center gap-0.5 px-0.5", active ? "text-sauge" : "text-doux")}>
-      <Icon name={icon} className="h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 1.8} />
+      className={cx("flex h-full flex-col items-center justify-center gap-0.5 px-0.5", active ? "font-bold" : "text-doux")}
+      style={active ? { color: color.primary } : undefined}>
+      <span className="grid h-8 w-12 place-items-center rounded-full transition" style={{ background: active ? color.bg : "transparent" }}>
+        <Icon name={icon} className="h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 1.8} />
+      </span>
       <span className={cx("text-center text-[10px] leading-[1.1]", active ? "font-bold" : "font-medium")}>{label}</span>
+      {!active && <i className="mt-0.5 h-1 w-1 rounded-full" style={{ background: color.soft }} />}
     </button>
   );
 }
@@ -272,12 +278,13 @@ function NavItem({ icon, label, active, onClick }: { icon: string; label: string
 function Logo({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="shrink-0">
-      <rect width="512" height="512" rx="112" fill="#3B8C6E" />
-      <circle cx="256" cy="300" r="132" fill="#EEF7F2" />
-      <circle cx="256" cy="300" r="104" fill="none" stroke="#7AB89E" strokeWidth="14" />
-      <text x="256" y="345" fontFamily="Arial, sans-serif" fontSize="128" fontWeight="700" fill="#2D6E56" textAnchor="middle">€</text>
-      <path d="M256 170 C 256 130, 256 110, 256 92" stroke="#EEF7F2" strokeWidth="16" strokeLinecap="round" fill="none" />
-      <path d="M256 128 C 222 126, 196 104, 190 72 C 226 72, 252 94, 256 128 Z" fill="#7AB89E" />
+      {/* Le logo prend la couleur de la page ouverte */}
+      <rect width="512" height="512" rx="112" style={{ fill: "var(--color-sauge)" }} />
+      <circle cx="256" cy="300" r="132" fill="#FFFFFF" />
+      <circle cx="256" cy="300" r="104" fill="none" strokeWidth="14" style={{ stroke: "var(--color-eau)" }} />
+      <text x="256" y="345" fontFamily="Arial, sans-serif" fontSize="128" fontWeight="700" textAnchor="middle" style={{ fill: "var(--color-sauge-fonce)" }}>€</text>
+      <path d="M256 170 C 256 130, 256 110, 256 92" stroke="#FFFFFF" strokeWidth="16" strokeLinecap="round" fill="none" />
+      <path d="M256 128 C 222 126, 196 104, 190 72 C 226 72, 252 94, 256 128 Z" style={{ fill: "var(--color-eau)" }} />
       <path d="M256 112 C 288 110, 316 88, 322 58 C 286 58, 260 80, 256 112 Z" fill="#E07A5F" />
     </svg>
   );
@@ -297,6 +304,7 @@ function SaveChip({ status, demo }: { status: SaveStatus; demo: boolean }) {
 }
 
 function Splash({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  usePageTheme("violet");
   return (
     <div className="grid min-h-dvh place-items-center bg-menthe px-8 text-center">
       <div>
@@ -311,6 +319,7 @@ function Splash({ message, onRetry }: { message?: string; onRetry?: () => void }
 
 /* ---------------- Connexion publique ---------------- */
 function AuthScreen({ supabase }: { supabase: SupabaseClient }) {
+  usePageTheme("violet");
   const [mode, setMode] = useState<"choice" | "signin" | "signup">("choice");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -375,6 +384,7 @@ function AuthScreen({ supabase }: { supabase: SupabaseClient }) {
 
 /* ---------------- Photo de départ ---------------- */
 function Onboarding({ today, onDone }: { today: string; onDone: (s: BudgetState) => void }) {
+  usePageTheme("violet");
   const [salary, setSalary] = useState("");
   const [payDay, setPayDay] = useState("1");
   const [goal, setGoal] = useState("");

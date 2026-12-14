@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { uid, type BudgetAction } from "@/lib/actions";
-import { dateInMonth, dateLabel, formatEUR, monthLabel, plural, sum } from "@/lib/finance-engine";
+import { addMonths, dateInMonth, dateLabel, formatEUR, monthLabel, plural, sum } from "@/lib/finance-engine";
 import type { Cents } from "@/lib/types";
 import { AddForm, AmountInput, Badge, Bar, Button, Card, Check, cx, Empty, Field, Icon, inputCls, Money, parseEurosInput, Row } from "../ui";
 import { CATEGORY_SUGGESTIONS, type ViewProps } from "./shared";
@@ -23,6 +23,7 @@ export function ChargesPanel({ state, report: r, month, dispatch, toast }: ViewP
   const [g, setG] = useState({ occasion: "", person: "", date: "", planned: "" });
   const [h, setH] = useState({ name: "", amount: "", weekly: true });
   const [inc, setInc] = useState({ label: "Prime", amount: "" });
+  const [pl, setPl] = useState({ label: "", amount: "", day: "", kind: "facture" as "facture" | "achat" | "autre", month });
 
   return (
     <div className="space-y-4">
@@ -87,6 +88,46 @@ export function ChargesPanel({ state, report: r, month, dispatch, toast }: ViewP
             <input className={inputCls} inputMode="numeric" placeholder="Jour (1-31)" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} aria-label="Jour du mois" />
           </div>
           <label className="flex items-center gap-2 text-[13px] text-doux"><input type="checkbox" checked={f.sub} onChange={(e) => setF({ ...f, sub: e.target.checked })} /> C&apos;est un abonnement</label>
+        </AddForm>
+      </Card>
+
+      {/* ---------------- À prévoir (factures en attente, achats) ---------------- */}
+      <Card title={`À prévoir en ${monthLabel(month, false)}`} subtitle="Factures en attente, achats que tu prévois : déduits de ce mois et visibles dans le calendrier. Tu peux aussi les noter pour le mois prochain."
+        right={<Money value={r.planned} className="text-[15px] font-bold" />}>
+        {r.plannedLines.length === 0 && <Empty>Une facture qui arrive, un achat prévu ? Note-le ici pour ne pas être surpris.</Empty>}
+        {r.plannedLines.map((x) => (
+          <Row key={x.id}>
+            <Check checked={x.done} label={`${x.label} réglé`} onChange={() => dispatch({ type: "upsert", collection: "plannedExpenses", item: { id: x.id, done: !x.done } })} />
+            <div className="min-w-0 flex-1">
+              <p className={cx("truncate text-[14px] font-semibold", x.done && "text-doux line-through decoration-eau")}>{x.label}</p>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-doux">
+                <span>le {x.dayOfMonth}</span>
+                <Badge tone={x.kind === "facture" ? "corail" : x.kind === "achat" ? "ardoise" : "doux"}>{x.kind === "facture" ? "Facture en attente" : x.kind === "achat" ? "Achat prévu" : "Autre"}</Badge>
+              </div>
+            </div>
+            <AmountInput className="w-28" label={x.label} value={x.amount} onCommit={(c) => dispatch({ type: "upsert", collection: "plannedExpenses", item: { id: x.id, amount: c } })} />
+            <Del label={x.label} onClick={() => dispatch({ type: "remove", collection: "plannedExpenses", id: x.id })} />
+          </Row>
+        ))}
+        <AddForm label="Prévoir une dépense" valid={!!pl.label.trim() && !!parseEurosInput(pl.amount)}
+          onSubmit={() => {
+            dispatch({ type: "upsert", collection: "plannedExpenses", item: { id: uid(), month: pl.month, label: pl.label.trim(), amount: parseEurosInput(pl.amount)!, dayOfMonth: Math.min(31, Math.max(1, Number(pl.day) || state.profile.payDay)), kind: pl.kind, done: false } });
+            if (pl.month !== month) toast(`Noté pour ${monthLabel(pl.month)} : visible dans l'aperçu du mois prochain.`);
+            setPl({ label: "", amount: "", day: "", kind: pl.kind, month });
+          }}>
+          <input className={inputCls} placeholder="Ex. Facture EDF, pneus, cadeau…" value={pl.label} onChange={(e) => setPl({ ...pl, label: e.target.value })} aria-label="Libellé" />
+          <div className="grid grid-cols-2 gap-2">
+            <input className={inputCls} inputMode="decimal" placeholder="Montant €" value={pl.amount} onChange={(e) => setPl({ ...pl, amount: e.target.value })} aria-label="Montant" />
+            <input className={inputCls} inputMode="numeric" placeholder="Jour (1-31)" value={pl.day} onChange={(e) => setPl({ ...pl, day: e.target.value })} aria-label="Jour" />
+            <select className={inputCls} value={pl.kind} onChange={(e) => setPl({ ...pl, kind: e.target.value as typeof pl.kind })} aria-label="Type">
+              <option value="facture">Facture en attente</option>
+              <option value="achat">Achat prévu</option>
+              <option value="autre">Autre</option>
+            </select>
+            <select className={inputCls} value={pl.month} onChange={(e) => setPl({ ...pl, month: e.target.value })} aria-label="Mois">
+              {[0, 1, 2, 3].map((k) => { const m = addMonths(month, k); return <option key={m} value={m}>{k === 0 ? "Ce mois-ci" : k === 1 ? "Mois prochain" : monthLabel(m)}</option>; })}
+            </select>
+          </div>
         </AddForm>
       </Card>
 
@@ -260,16 +301,18 @@ function Mini({ label, value, tone, signed }: { label: string; value: Cents; ton
 /* ================================================================== */
 export function AllocationPanel({ state, report: r, month, today, dispatch, toast }: ViewProps) {
   const al = r.allocations;
-  const travel = r.travels[0];
+  const travel = r.travels.find((t) => t.kind !== "weekend");
+  const weekend = r.travels.find((t) => t.kind === "weekend");
   const note = `Virement du mois ${month}`;
   const alreadyTransferred = state.emergencyFund.contributions.some((c) => c.note === note)
     || state.savingsProjects.some((p) => p.contributions.some((c) => c.note === note))
     || state.travelProjects.some((t) => t.contributions.some((c) => c.note === note));
-  const transferTotal = al.emergency + sum(Object.values(al.projects)) + al.travel;
+  const transferTotal = al.emergency + sum(Object.values(al.projects)) + (travel ? al.travel : 0) + (weekend ? al.weekend ?? 0 : 0);
 
   const applySuggested = () => {
     const acts: BudgetAction[] = r.projects.filter((p) => p.monthlyNeeded != null).map((p) => ({ type: "set_allocation", month, target: { kind: "project", id: p.id }, amount: p.monthlyNeeded! }));
     if (travel?.monthlyNeeded != null) acts.push({ type: "set_allocation", month, target: { kind: "travel" }, amount: travel.monthlyNeeded });
+    if (weekend?.monthlyNeeded != null) acts.push({ type: "set_allocation", month, target: { kind: "weekend" }, amount: weekend.monthlyNeeded });
     dispatch(...acts);
     toast("Montants conseillés appliqués à tes projets.");
   };
@@ -279,7 +322,8 @@ export function AllocationPanel({ state, report: r, month, today, dispatch, toas
     const acts: BudgetAction[] = [];
     if (al.emergency > 0) acts.push({ type: "contribute", target: "emergency", amount: al.emergency, date, note });
     for (const p of r.projects) if (p.allocation > 0) acts.push({ type: "contribute", target: `project:${p.id}`, amount: p.allocation, date, note });
-    if (al.travel > 0 && travel) acts.push({ type: "contribute", target: "travel", amount: al.travel, date, note });
+    if (al.travel > 0 && travel) acts.push({ type: "contribute", target: `travel:${travel.id}`, amount: al.travel, date, note });
+    if ((al.weekend ?? 0) > 0 && weekend) acts.push({ type: "contribute", target: `travel:${weekend.id}`, amount: al.weekend!, date, note });
     dispatch(...acts);
     toast(`${formatEUR(transferTotal)} mis de côté. Un pas à la fois : tu avances déjà !`, "bravo");
   };
@@ -288,11 +332,11 @@ export function AllocationPanel({ state, report: r, month, today, dispatch, toas
     <div className="space-y-4">
       <Card>
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div><p className="text-[11px] font-semibold text-doux">Reste à répartir</p><Money value={r.resteARepartir} className="text-[16px] font-extrabold text-ardoise" /></div>
+          <div><p className="text-[11px] font-semibold text-doux">Reste à répartir</p><Money value={r.resteARepartir} className="text-[16px] font-extrabold text-sauge-fonce" /></div>
           <div><p className="text-[11px] font-semibold text-doux">Réparti</p><Money value={r.allocated} className="text-[16px] font-extrabold" /></div>
           <div><p className="text-[11px] font-semibold text-doux">Non réparti</p><Money value={r.unallocated} className={cx("text-[16px] font-extrabold", r.unallocated < 0 ? "text-[#a8432b]" : r.unallocated === 0 ? "text-sauge" : "text-corail")} /></div>
         </div>
-        <p className="mt-3 text-center text-[12px] text-doux">Reste à répartir = Revenus − (Fixes + Dettes + Provisions ÷ 12 + Habitudes)</p>
+        <p className="mt-3 text-center text-[12px] text-doux">Reste à répartir = Revenus − (Fixes + Dettes + Provisions ÷ 12 + Dépenses prévues + Habitudes)</p>
         {r.unallocated > 0 && (
           <div className="mt-3 flex gap-2">
             <Button small variant="soft" className="flex-1" onClick={() => dispatch({ type: "set_allocation", month, target: { kind: "emergency" }, amount: al.emergency + r.unallocated })}>Tout au coussin</Button>
@@ -323,6 +367,7 @@ export function AllocationPanel({ state, report: r, month, today, dispatch, toas
             onCommit={(c) => dispatch({ type: "set_allocation", month, target: { kind: "project", id: p.id }, amount: c })} />
         ))}
         {travel && <AllocRow label={`Voyage · ${travel.destination}`} hint={travel.monthlyNeeded != null ? `conseillé : ${formatEUR(travel.monthlyNeeded)} / mois` : ""} value={al.travel} onCommit={(c) => dispatch({ type: "set_allocation", month, target: { kind: "travel" }, amount: c })} />}
+        {weekend && <AllocRow label={`Week-end · ${weekend.destination}`} hint={weekend.monthlyNeeded != null ? `conseillé : ${formatEUR(weekend.monthlyNeeded)} / mois` : ""} value={al.weekend ?? 0} onCommit={(c) => dispatch({ type: "set_allocation", month, target: { kind: "weekend" }, amount: c })} />}
         <AllocRow label="Défi des 100 cases" hint={`${formatEUR(r.challenge.caseValue)} la case`} value={al.challenge} onCommit={(c) => dispatch({ type: "set_allocation", month, target: { kind: "challenge" }, amount: c })} />
         <Button className="mt-3 w-full" disabled={alreadyTransferred || transferTotal === 0} onClick={transfer}>
           <Icon name="check" className="h-4 w-4" /> {alreadyTransferred ? "Virements du mois enregistrés" : `Valider les virements · ${formatEUR(transferTotal)}`}

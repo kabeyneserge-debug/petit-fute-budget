@@ -6,6 +6,7 @@ const SHORT = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep"
 import { AddForm, Badge, Button, Card, Check, ConfirmButton, cx, Empty, Icon, inputCls, Money, Quote, Row, Tabs } from "../ui";
 import type { ViewProps } from "./shared";
 import { withBase } from "@/lib/base-path";
+import { THEMES, usePageTheme, type ThemeName } from "@/lib/themes";
 
 type Tab = "bilan" | "victoires" | "ia" | "compte";
 
@@ -27,6 +28,9 @@ export interface AccountProps {
 
 export default function ReviewView(props: ViewProps & { account: AccountProps }) {
   const [tab, setTab] = useState<Tab>("bilan");
+  const TAB_THEME: Record<Tab, ThemeName> = { bilan: "jaune", victoires: "orange", ia: "violet", compte: "vert" };
+  usePageTheme(TAB_THEME[tab]);
+  const dot = (t: Tab) => THEMES[TAB_THEME[t]].primary;
   return (
     <div className="space-y-4">
       <div>
@@ -34,10 +38,10 @@ export default function ReviewView(props: ViewProps & { account: AccountProps })
         <p className="text-[13px] text-doux">Regarde le chemin parcouru : il compte autant que l&apos;arrivée.</p>
       </div>
       <Tabs<Tab> value={tab} onChange={setTab} options={[
-        { value: "bilan", label: "Bilan 12 mois" },
-        { value: "victoires", label: "Victoires" },
-        { value: "ia", label: "Règles IA" },
-        { value: "compte", label: "Compte" },
+        { value: "bilan", label: "Bilan 12 mois", color: dot("bilan") },
+        { value: "victoires", label: "Victoires", color: dot("victoires") },
+        { value: "ia", label: "Règles IA", color: dot("ia") },
+        { value: "compte", label: "Compte", color: dot("compte") },
       ]} />
       {tab === "bilan" && <Year {...props} />}
       {tab === "victoires" && <Victories {...props} />}

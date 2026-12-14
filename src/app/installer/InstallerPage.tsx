@@ -4,9 +4,11 @@ import InstallGuide, { AppIcon } from "@/components/InstallGuide";
 import { Button, Icon } from "@/components/ui";
 import { isStandalone } from "@/lib/install";
 import { withBase } from "@/lib/base-path";
+import { usePageTheme } from "@/lib/themes";
 
 /** Page publique /installer : cible du QR code et affiche A4 imprimable. */
 export default function InstallerPage() {
+  usePageTheme("vert");
   // Si l'app a été ajoutée depuis cette page, elle s'ouvre directement sur le budget
   useEffect(() => { if (isStandalone()) window.location.replace(withBase("/")); }, []);
   return (
