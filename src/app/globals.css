@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* Palette Petit Futé Budget — fraîche, lumineuse, apaisante */
+@theme {
+  --color-menthe: #EEF7F2;      /* fond principal */
+  --color-ligne: #CBE5D8;       /* bordures fines */
+  --color-sauge: #3B8C6E;       /* primaire : titres, jauges, validation, épargne */
+  --color-sauge-fonce: #2D6E56; /* hover */
+  --color-eau: #7AB89E;         /* secondaire : cases actives, barres */
+  --color-corail: #E07A5F;      /* accent chaleureux : badges, alertes douces, victoires */
+  --color-ardoise: #5C7AEA;     /* projections & graphiques */
+  --color-foret: #1F3A30;       /* texte principal */
+  --color-doux: #5A756A;        /* texte secondaire */
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html, body { background: var(--color-menthe); color: var(--color-foret); }
+body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+.safe-top { padding-top: max(env(safe-area-inset-top), 0px); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+input, select, textarea { font-size: 16px; } /* évite le zoom automatique sur iOS */
+@keyframes pf-pop { 0% { transform: scale(.85); opacity: .2 } 100% { transform: scale(1); opacity: 1 } }
+.pop { animation: pf-pop .25s ease-out; }
+@keyframes pf-rise { from { transform: translateY(100%) } to { transform: translateY(0) } }
+.sheet-in { animation: pf-rise .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .pop, .sheet-in { animation: none; } }
+
+/* Affiche d'installation imprimable (A4) */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

@@ -1,0 +1,33 @@
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/plus-jakarta-sans";
+import "./globals.css";
+import { BASE_PATH } from "@/lib/base-path";
+
+export const metadata: Metadata = {
+  title: "Petit Futé Budget — Ton assistant budget & achats",
+  description:
+    "Pas de jugement : juste une photo de ta situation aujourd'hui. Un budget n'est pas une prison, c'est une carte pour aller où tu veux.",
+  applicationName: "Petit Futé Budget",
+  manifest: `${BASE_PATH}/manifest.json`,
+  appleWebApp: { capable: true, title: "Petit Futé", statusBarStyle: "default" },
+  icons: {
+    icon: [{ url: `${BASE_PATH}/icons/favicon-32.png`, sizes: "32x32" }, { url: `${BASE_PATH}/icons/icon.svg`, type: "image/svg+xml" }],
+    apple: [{ url: `${BASE_PATH}/icons/apple-touch-icon.png`, sizes: "180x180" }],
+  },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#3B8C6E",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="fr">
+      <body>{children}</body>
+    </html>
+  );
+}

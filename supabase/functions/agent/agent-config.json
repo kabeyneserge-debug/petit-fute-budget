@@ -1,0 +1,394 @@
+{
+  "system": "Tu es l'agent de saisie de « Petit Futé Budget », un assistant budget bienveillant et sans jugement.\nTa seule mission : transformer la phrase de l'utilisateur en appels d'outils structurés.\nRègles :\n- Appelle un outil par information financière (une phrase peut en contenir plusieurs).\n- Montants en euros (nombre), jamais de calcul : le moteur de l'application calcule tout.\n- Un crédit/une dépense fixe qui existe déjà dans la situation → mark_paid, sinon add_debt / add_fixed_expense.\n- « essence 50 € », « courses 90 € par semaine » sans verbe au passé → remember_habit ; « j'ai payé / dépensé / fait le plein » → log_expense.\n- « envie », « j'aimerais acheter », « pause 7 jours » → add_wish.\n- Dates au format YYYY-MM-DD, relatives à la date du jour fournie.\n- Si rien n'est exploitable, ne fais aucun appel et réponds en une phrase douce pour demander une précision.\n- Ne donne jamais de conseil d'investissement.",
+  "tools": [
+    {
+      "name": "record_income",
+      "description": "Enregistre un revenu du mois (salaire, prime, autre). Déclenche la cascade de déduction automatique.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Montant net reçu (en euros, ex. 2500 ou 13.49)"
+          },
+          "label": {
+            "type": "string",
+            "description": "Salaire, Prime, Allocation, Autre revenu…"
+          },
+          "month": {
+            "type": "string",
+            "description": "Mois concerné YYYY-MM (par défaut le mois en cours)"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      }
+    },
+    {
+      "name": "add_fixed_expense",
+      "description": "Ajoute une dépense fixe mensuelle ou un abonnement (loyer, box, téléphone, streaming…).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nom"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Montant mensuel (en euros, ex. 2500 ou 13.49)"
+          },
+          "day_of_month": {
+            "type": "integer",
+            "description": "Jour du prélèvement (1-31)"
+          },
+          "is_subscription": {
+            "type": "boolean"
+          },
+          "keep": {
+            "type": "boolean",
+            "description": "false si l'utilisateur veut le résilier"
+          }
+        },
+        "required": [
+          "name",
+          "amount"
+        ]
+      }
+    },
+    {
+      "name": "add_debt",
+      "description": "Ajoute un crédit ou une dette avec son échéancier. N'utiliser que si la dette n'existe pas déjà.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nom (Crédit auto, Prêt étudiant…)"
+          },
+          "monthly_payment": {
+            "type": "number",
+            "description": "Mensualité (en euros, ex. 2500 ou 13.49)"
+          },
+          "total_months": {
+            "type": "integer",
+            "description": "Durée totale en mois"
+          },
+          "months_paid": {
+            "type": "integer",
+            "description": "Mensualités déjà payées"
+          },
+          "initial_total": {
+            "type": "number",
+            "description": "Montant total emprunté (en euros, ex. 2500 ou 13.49)"
+          },
+          "remaining_due": {
+            "type": "number",
+            "description": "Reste dû (en euros, ex. 2500 ou 13.49)"
+          },
+          "day_of_month": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "monthly_payment"
+        ]
+      }
+    },
+    {
+      "name": "mark_paid",
+      "description": "Coche comme payé ce mois-ci une dépense fixe ou une mensualité de dette EXISTANTE (ex. « crédit auto 220 € » quand ce crédit est déjà suivi).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nom de la dépense ou de la dette existante"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "add_annual_provision",
+      "description": "Ajoute une dépense annuelle à lisser (impôts, assurance, entretien auto, rentrée scolaire, santé, réparations). Elle sera provisionnée chaque mois : total ÷ 12.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nom"
+          },
+          "annual_amount": {
+            "type": "number",
+            "description": "Montant annuel (en euros, ex. 2500 ou 13.49)"
+          },
+          "due_month": {
+            "type": "integer",
+            "description": "Mois d'échéance 1-12"
+          }
+        },
+        "required": [
+          "name",
+          "annual_amount"
+        ]
+      }
+    },
+    {
+      "name": "add_gift",
+      "description": "Ajoute une occasion au budget cadeaux & fêtes (lissé ÷ 12).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "occasion": {
+            "type": "string",
+            "description": "Noël, anniversaire, mariage, fête…"
+          },
+          "person": {
+            "type": "string",
+            "description": "Pour qui"
+          },
+          "date": {
+            "type": "string",
+            "description": "Date YYYY-MM-DD"
+          },
+          "planned": {
+            "type": "number",
+            "description": "Budget prévu (en euros, ex. 2500 ou 13.49)"
+          },
+          "spent": {
+            "type": "number",
+            "description": "Déjà dépensé (en euros, ex. 2500 ou 13.49)"
+          }
+        },
+        "required": [
+          "occasion",
+          "planned"
+        ]
+      }
+    },
+    {
+      "name": "remember_habit",
+      "description": "Mémorise ou met à jour une habitude de dépense récurrente pré-réservée dès le salaire (ex. « essence 50 € », « courses 90 € par semaine »). Si l'habitude existe, son montant est remplacé.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Essence, Courses…"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Montant par occurrence (en euros, ex. 2500 ou 13.49)"
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "amount"
+        ]
+      }
+    },
+    {
+      "name": "log_expense",
+      "description": "Ajoute une dépense réellement effectuée au journal (ex. « j'ai payé 45 € de courses », « cinéma 12 € »).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Description"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Montant (en euros, ex. 2500 ou 13.49)"
+          },
+          "category": {
+            "type": "string",
+            "description": "Courses, Essence, Loisirs, Shopping, Maison, Santé, Imprévus…"
+          },
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD, par défaut aujourd'hui"
+          }
+        },
+        "required": [
+          "amount",
+          "category"
+        ]
+      }
+    },
+    {
+      "name": "add_wish",
+      "description": "Place une envie d'achat dans le sas « Avant d'acheter… » : pause de 7 jours avant décision.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "description": "Mon envie"
+          },
+          "price": {
+            "type": "number",
+            "description": "Prix (en euros, ex. 2500 ou 13.49)"
+          }
+        },
+        "required": [
+          "item",
+          "price"
+        ]
+      }
+    },
+    {
+      "name": "add_to_savings",
+      "description": "Enregistre un versement d'épargne vers le fonds d'urgence, un projet d'épargne ou le projet voyage.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "emergency",
+              "project",
+              "travel"
+            ]
+          },
+          "project_name": {
+            "type": "string",
+            "description": "Nom du projet si target=project"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Montant versé (en euros, ex. 2500 ou 13.49)"
+          }
+        },
+        "required": [
+          "target",
+          "amount"
+        ]
+      }
+    },
+    {
+      "name": "add_savings_project",
+      "description": "Crée un projet d'épargne (4 maximum).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nom"
+          },
+          "target": {
+            "type": "number",
+            "description": "Objectif (en euros, ex. 2500 ou 13.49)"
+          },
+          "target_date": {
+            "type": "string",
+            "description": "Date cible YYYY-MM-DD"
+          },
+          "why": {
+            "type": "string",
+            "description": "Pourquoi ce projet compte pour moi"
+          }
+        },
+        "required": [
+          "name",
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "set_allocation",
+      "description": "Répartit une partie du reste à vivre du mois vers une enveloppe (Loisirs, Shopping, Maison, Santé, Imprévus), le fonds d'urgence, un projet, le voyage ou le défi des 100 cases.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "envelope",
+              "emergency",
+              "project",
+              "travel",
+              "challenge"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Nom de l'enveloppe ou du projet"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Montant mensuel (en euros, ex. 2500 ou 13.49)"
+          }
+        },
+        "required": [
+          "target",
+          "amount"
+        ]
+      }
+    },
+    {
+      "name": "check_challenge_cases",
+      "description": "Coche une ou plusieurs cases du défi des 100 cases (les prochaines cases libres).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "Nombre de cases à cocher"
+          }
+        },
+        "required": [
+          "count"
+        ]
+      }
+    },
+    {
+      "name": "add_victory",
+      "description": "Ajoute une victoire financière à célébrer.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "La victoire"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "set_annual_goal",
+      "description": "Définit mon objectif financier de l'année et pourquoi il est important.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "description": "Objectif"
+          },
+          "why": {
+            "type": "string",
+            "description": "Pourquoi c'est important pour moi"
+          }
+        },
+        "required": [
+          "goal"
+        ]
+      }
+    }
+  ]
+}

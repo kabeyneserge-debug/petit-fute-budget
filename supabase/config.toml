@@ -1,0 +1,4 @@
+# Configuration Supabase CLI (uniquement pour l'Edge Function de l'agent IA)
+[functions.agent]
+# Le jeton de l'utilisateur est vérifié dans la fonction (compatible clés publishable)
+verify_jwt = false
