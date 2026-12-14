@@ -124,9 +124,8 @@ Page d'installation avec QR code : `https://<ton-compte>.github.io/petit-fute-bu
    git remote add origin https://github.com/<ton-compte>/petit-fute-budget.git
    git push -u origin main
    ```
-2. **Activer Pages** : dépôt → **Settings → Pages → Build and deployment → Source : GitHub Actions**.
-   Le workflow `.github/workflows/deploy-pages.yml` teste, construit (export statique) et publie à chaque `push`.
-   Suivi : onglet **Actions** (environ 2 minutes).
+2. **Publication** : le workflow `.github/workflows/deploy-pages.yml` teste, construit (export statique) et pousse le site sur la branche `gh-pages` à chaque `push` (onglet **Actions**, environ 2 minutes).
+   Si l'adresse affiche encore « 404 », active Pages une fois : dépôt → **Settings → Pages → Source : Deploy from a branch → `gh-pages` / `(root)` → Save**.
 3. **Comptes publics (Supabase)** : crée le projet et exécute `supabase/schema.sql` (section 2), puis :
    - *Authentication → URL Configuration* : `Site URL` = `https://<ton-compte>.github.io/petit-fute-budget/`, ajoute la même adresse dans *Redirect URLs* ;
    - colle l'URL du projet et la clé **publishable** dans `.env.production` (cette clé est faite pour être publique, la RLS protège les données) et pousse,
