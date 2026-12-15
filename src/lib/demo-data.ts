@@ -3,7 +3,7 @@
  * l'application immédiatement. Tous les montants sont en centimes.
  */
 import type { BudgetState, ISODate, MonthlyBudget } from "./types";
-import { createEmptyState, uid } from "./actions";
+import { createEmptyState, DEFAULT_GROCERY_TIPS, normalizeState, uid } from "./actions";
 import { addDays, addMonths, dateInMonth, monthOf, parseMonth } from "./finance-engine";
 
 export function createExampleState(today: ISODate): BudgetState {
@@ -19,6 +19,15 @@ export function createExampleState(today: ISODate): BudgetState {
     payDay: 1,
     envelopeNames: ["Loisirs", "Shopping", "Maison", "Santé", "Imprévus"],
     onboarded: true,
+    objectives: [
+      { title: "3 mois de coussin de sécurité", forDate: `${y}-12-31`, done: false },
+      { title: "Vélo électrique pour aller au travail", forDate: `${y + 1}-05-31`, done: false },
+      { title: "Finir le crédit auto sans retard", forDate: `${y + 1}-05-31`, done: false },
+      { title: "Une semaine à Lisbonne en été", forDate: `${y + 1}-07-15`, done: false },
+    ],
+    notes: "Idées pour économiser :\n- Comparer l'assurance auto avant mars\n- Vendre le vieux vélo\n\nQuestions pour la banque :\n- Frais de tenue de compte ?",
+    startMonth: firstMonth,
+    groceryTips: [...DEFAULT_GROCERY_TIPS],
   };
 
   const projVelo = uid();
@@ -45,6 +54,7 @@ export function createExampleState(today: ISODate): BudgetState {
   s.months = months;
   const current = months[months.length - 1];
   current.smallVictory = "J'ai renoncé aux baskets : 70 € de plus dans mon coussin !";
+  current.review = "Mois serein : courses dans le budget, deux virements d'épargne faits le jour de paie.";
 
   s.fixedExpenses = [
     { id: uid(), name: "Loyer", amount: 72000, dayOfMonth: 5, isSubscription: false, keep: true },
@@ -53,7 +63,7 @@ export function createExampleState(today: ISODate): BudgetState {
     { id: uid(), name: "Électricité", amount: 6800, dayOfMonth: 10, isSubscription: false, keep: true },
     { id: uid(), name: "Box internet", amount: 3000, dayOfMonth: 12, isSubscription: true, keep: true },
     { id: uid(), name: "Forfait mobile", amount: 1500, dayOfMonth: 12, isSubscription: true, keep: true },
-    { id: uid(), name: "Streaming vidéo", amount: 1349, dayOfMonth: 15, isSubscription: true, keep: false },
+    { id: uid(), name: "Streaming vidéo", amount: 1349, dayOfMonth: 15, isSubscription: true, keep: false, renewal: `${y + 1}-01-15` },
     { id: uid(), name: "Salle de sport", amount: 2990, dayOfMonth: 3, isSubscription: true, keep: true },
   ];
   current.paidIds = s.fixedExpenses.filter((f) => f.dayOfMonth < Number(today.slice(8))).map((f) => f.id);
@@ -173,5 +183,5 @@ export function createExampleState(today: ISODate): BudgetState {
     { id: uid(), title: "Tenir la pause de 7 jours trois fois de suite", date: today, done: false },
   ];
 
-  return s;
+  return normalizeState(s);
 }

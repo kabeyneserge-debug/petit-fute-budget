@@ -107,13 +107,14 @@ export class SupabaseRepository implements BudgetRepository {
     for (const key of diff.singletons) {
       const table = SINGLETON_TABLES[key];
       const row = key === "profile" ? toRow(next.profile, { id: uid }) : toRow(next[key], { user_id: uid });
-      const { error } = await this.db.from(table).upsert(row, { onConflict: key === "profile" ? "id" : "user_id" });
+      const { error } = await this.db.from(table).upsert(row, { onConflict: key === "profile" ? "id" : "user_id", defaultToNull: false });
       if (error) throw error;
     }
     // 2. Créations / modifications
     for (const [key, items] of Object.entries(diff.upserts) as [CollectionKey, { id: string }[]][]) {
       const rows = items.map((it) => toRow(it, { user_id: uid }));
-      const { error } = await this.db.from(COLLECTION_TABLES[key]).upsert(rows, { onConflict: "id" });
+      // defaultToNull: false → une colonne absente prend sa valeur par défaut en base (migration douce)
+      const { error } = await this.db.from(COLLECTION_TABLES[key]).upsert(rows, { onConflict: "id", defaultToNull: false });
       if (error) throw error;
     }
     // 3. Suppressions

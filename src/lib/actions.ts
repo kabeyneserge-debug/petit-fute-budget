@@ -9,6 +9,14 @@ import type {
   MonthKey, MonthlyBudget, Profile, Challenge100,
 } from "./types";
 import { DEFAULT_ENVELOPES } from "./types";
+
+export const DEFAULT_GROCERY_TIPS = [
+  "Je fais ma liste avant de partir (et je m'y tiens)",
+  "Je fais mes courses après avoir mangé",
+  "Je compare le prix au kilo, pas le prix du paquet",
+  "Je cuisine les restes et je congèle",
+  "Je privilégie les fruits et légumes de saison",
+];
 import { addDays, addMonths, emptyAllocations, PAUSE_DAYS, weekdayOf } from "./finance-engine";
 
 export const uid = (): ID =>
@@ -58,6 +66,10 @@ export function createEmptyState(): BudgetState {
       payDay: 1,
       envelopeNames: [...DEFAULT_ENVELOPES],
       onboarded: false,
+      objectives: [1, 2, 3, 4].map(() => ({ title: "", forDate: null, done: false })),
+      notes: "",
+      startMonth: null,
+      groceryTips: [...DEFAULT_GROCERY_TIPS],
     },
     months: [],
     fixedExpenses: [],
@@ -80,6 +92,16 @@ export function createEmptyState(): BudgetState {
 export function normalizeState(s: BudgetState): BudgetState {
   const base = createEmptyState();
   const out = { ...base, ...s, profile: { ...base.profile, ...s.profile } } as BudgetState;
+  // Mes 4 objectifs : toujours 4 cases
+  const objs = Array.isArray(out.profile.objectives) ? out.profile.objectives : [];
+  out.profile.objectives = [0, 1, 2, 3].map((i) => Object.assign({ title: "", forDate: null, done: false }, objs[i] ?? {}));
+  if (!Array.isArray(out.profile.groceryTips)) out.profile.groceryTips = [...DEFAULT_GROCERY_TIPS];
+  if (typeof out.profile.notes !== "string") out.profile.notes = "";
+  if (out.profile.startMonth === undefined) out.profile.startMonth = null;
+  // Champs ajoutés depuis la v1 : toujours présents (lignes homogènes pour la base de données)
+  out.months = out.months.map((m) => ({ ...m, review: m.review ?? "" }));
+  out.fixedExpenses = out.fixedExpenses.map((f) => ({ ...f, renewal: f.renewal ?? null }));
+  out.travelProjects = out.travelProjects.map((t) => ({ ...t, kind: t.kind ?? "voyage" }));
   for (const k of Object.keys(base) as (keyof BudgetState)[]) {
     if (Array.isArray(base[k]) && !Array.isArray(out[k])) (out as unknown as Record<string, unknown>)[k] = [];
   }
@@ -103,6 +125,7 @@ export function ensureMonth(state: BudgetState, month: MonthKey): MonthlyBudget 
     allocations: prev ? structuredClone(prev.allocations) : emptyAllocations(),
     paidIds: [],
     smallVictory: "",
+    review: "",
   };
   state.months.push(mb);
   return mb;

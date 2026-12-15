@@ -16,7 +16,7 @@ import { LocalRepository, SupabaseRepository, type BudgetRepository } from "@/li
 import { getSupabase } from "@/lib/supabase";
 import { withBase } from "@/lib/base-path";
 import { agentEndpoint } from "@/lib/agent-client";
-import { PAGE_THEME, THEMES, usePageTheme } from "@/lib/themes";
+import { THEMES, usePageTheme } from "@/lib/themes";
 import type { BudgetState } from "@/lib/types";
 import InstallBanner from "./InstallBanner";
 import InstallGuide from "./InstallGuide";
@@ -235,17 +235,17 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-ligne bg-white/95 backdrop-blur" aria-label="Navigation principale">
         <div className="grid h-16 grid-cols-5 items-center">
-          <NavItem icon="home" label="Accueil" color={THEMES[PAGE_THEME.accueil]} active={view === "accueil"} onClick={() => setView("accueil")} />
-          <NavItem icon="calendar" label="Calendrier" color={THEMES[PAGE_THEME.calendrier]} active={view === "calendrier"} onClick={() => setView("calendrier")} />
+          <NavItem icon="home" label="Accueil" color={THEMES.jaune} active={view === "accueil"} onClick={() => setView("accueil")} />
+          <NavItem icon="calendar" label="Calendrier" color={THEMES.bleu} active={view === "calendrier"} onClick={() => setView("calendrier")} />
           <div className="flex justify-center">
             <button onClick={() => setQuickOpen(true)} aria-label="Saisie rapide IA"
               className="-mt-7 grid h-16 w-16 place-items-center rounded-full text-white shadow-[0_8px_22px_rgba(122,90,200,0.38)] ring-4 ring-white transition active:scale-95"
-              style={{ background: `linear-gradient(135deg, ${THEMES.rose.primary}, ${THEMES.violet.primary} 50%, ${THEMES.bleu.primary})` }}>
+              style={{ background: `linear-gradient(135deg, ${THEMES.rose.strong}, ${THEMES.lavande.strong} 50%, ${THEMES.turquoise.strong})` }}>
               <Icon name="plus" className="h-8 w-8" strokeWidth={2.4} />
             </button>
           </div>
-          <NavItem icon="target" label="Projets & Défis" color={THEMES[PAGE_THEME.projets]} active={view === "projets"} onClick={() => { setProjectsTab(undefined); setView("projets"); }} />
-          <NavItem icon="chart" label="Bilan & Règles IA" color={THEMES[PAGE_THEME.bilan]} active={view === "bilan"} onClick={() => setView("bilan")} />
+          <NavItem icon="target" label="Projets & Défis" color={THEMES.lavande} active={view === "projets"} onClick={() => { setProjectsTab(undefined); setView("projets"); }} />
+          <NavItem icon="chart" label="Bilan & Règles IA" color={THEMES.rose} active={view === "bilan"} onClick={() => setView("bilan")} />
         </div>
       </nav>
 
@@ -261,16 +261,16 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
 /* ================================================================== */
 
-function NavItem({ icon, label, active, onClick, color }: { icon: string; label: string; active: boolean; onClick: () => void; color: { primary: string; bg: string; soft: string } }) {
+function NavItem({ icon, label, active, onClick, color }: { icon: string; label: string; active: boolean; onClick: () => void; color: { strong: string; panel: string; accent: string } }) {
   return (
     <button onClick={onClick} aria-current={active ? "page" : undefined}
       className={cx("flex h-full flex-col items-center justify-center gap-0.5 px-0.5", active ? "font-bold" : "text-doux")}
-      style={active ? { color: color.primary } : undefined}>
-      <span className="grid h-8 w-12 place-items-center rounded-full transition" style={{ background: active ? color.bg : "transparent" }}>
+      style={active ? { color: color.strong } : undefined}>
+      <span className="grid h-8 w-12 place-items-center rounded-full transition" style={{ background: active ? color.panel : "transparent" }}>
         <Icon name={icon} className="h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 1.8} />
       </span>
       <span className={cx("text-center text-[10px] leading-[1.1]", active ? "font-bold" : "font-medium")}>{label}</span>
-      {!active && <i className="mt-0.5 h-1 w-1 rounded-full" style={{ background: color.soft }} />}
+      {!active && <i className="mt-0.5 h-1 w-1 rounded-full" style={{ background: color.accent }} />}
     </button>
   );
 }
@@ -304,7 +304,7 @@ function SaveChip({ status, demo }: { status: SaveStatus; demo: boolean }) {
 }
 
 function Splash({ message, onRetry }: { message?: string; onRetry?: () => void }) {
-  usePageTheme("violet");
+  usePageTheme("lavande");
   return (
     <div className="grid min-h-dvh place-items-center bg-menthe px-8 text-center">
       <div>
@@ -319,7 +319,7 @@ function Splash({ message, onRetry }: { message?: string; onRetry?: () => void }
 
 /* ---------------- Connexion publique ---------------- */
 function AuthScreen({ supabase }: { supabase: SupabaseClient }) {
-  usePageTheme("violet");
+  usePageTheme("lavande");
   const [mode, setMode] = useState<"choice" | "signin" | "signup">("choice");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -384,7 +384,7 @@ function AuthScreen({ supabase }: { supabase: SupabaseClient }) {
 
 /* ---------------- Photo de départ ---------------- */
 function Onboarding({ today, onDone }: { today: string; onDone: (s: BudgetState) => void }) {
-  usePageTheme("violet");
+  usePageTheme("lavande");
   const [salary, setSalary] = useState("");
   const [payDay, setPayDay] = useState("1");
   const [goal, setGoal] = useState("");
@@ -393,7 +393,7 @@ function Onboarding({ today, onDone }: { today: string; onDone: (s: BudgetState)
   const start = () => {
     let s = createEmptyState();
     const month = monthOf(today);
-    const actions: BudgetAction[] = [{ type: "patch_profile", patch: { payDay: Math.min(31, Math.max(1, Number(payDay) || 1)), annualGoal: goal.trim(), annualGoalWhy: why.trim(), onboarded: true } }];
+    const actions: BudgetAction[] = [{ type: "patch_profile", patch: { payDay: Math.min(31, Math.max(1, Number(payDay) || 1)), annualGoal: goal.trim(), annualGoalWhy: why.trim(), onboarded: true, startMonth: month } }];
     const c = parseEurosInput(salary);
     if (c) actions.push({ type: "record_income", month, label: "Salaire", amount: c });
     s = applyActions(s, actions);
@@ -403,7 +403,7 @@ function Onboarding({ today, onDone }: { today: string; onDone: (s: BudgetState)
   return (
     <div className="mx-auto min-h-dvh max-w-[480px] bg-menthe px-6 pb-10 pt-12">
       <Logo size={52} />
-      <h1 className="mt-5 text-[26px] font-extrabold leading-tight text-foret">Ma photo de départ</h1>
+      <h1 className="mt-5 text-[26px] font-bold leading-tight text-foret">Mon point de départ</h1>
       <p className="mt-1 text-[14px] text-doux">Pas de jugement : juste une photo de ta situation aujourd&apos;hui. Tu pourras tout compléter ensuite, ou le dire en une phrase avec le bouton +.</p>
       <div className="mt-6 space-y-3 rounded-2xl border border-ligne bg-white p-4">
         <div className="grid grid-cols-[1fr_6.5rem] gap-2">

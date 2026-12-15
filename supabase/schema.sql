@@ -29,6 +29,10 @@ create table if not exists public.profiles (
   pay_day          smallint not null default 1 check (pay_day between 1 and 31),
   envelope_names   text[] not null default array['Loisirs','Shopping','Maison','Santé','Imprévus'],
   onboarded        boolean not null default false,
+  objectives       jsonb not null default '[]'::jsonb,   -- Mes 4 objectifs [{title,forDate,done}]
+  notes            text not null default '' check (char_length(notes) <= 20000),
+  start_month      text check (start_month is null or start_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),  -- « Mois n° 1 »
+  grocery_tips     jsonb not null default '[]'::jsonb,   -- Mes astuces pour dépenser moins
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );
@@ -45,6 +49,7 @@ create table if not exists public.monthly_budgets (
   allocations      jsonb not null default '{"envelopes":{},"emergency":0,"projects":{},"travel":0,"challenge":0}'::jsonb,
   paid_ids         text[] not null default '{}',
   small_victory    text not null default '' check (char_length(small_victory) <= 280),
+  review           text not null default '' check (char_length(review) <= 2000),   -- Bilan du mois
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now(),
   unique (user_id, month)
@@ -61,6 +66,7 @@ create table if not exists public.fixed_expenses (
   day_of_month     smallint not null default 1 check (day_of_month between 1 and 31),
   is_subscription  boolean not null default false,
   keep             boolean not null default true,      -- « Garder ? »
+  renewal          date,                                -- abonnement : renouvellement
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );
@@ -178,8 +184,14 @@ create table if not exists public.travel_projects (
   updated_at       timestamptz not null default now()
 );
 
--- Mise à jour d'une base créée avant l'ajout des week-ends
+-- Mises à jour d'une base existante (migration douce, sans perte de données)
 alter table public.travel_projects add column if not exists kind text not null default 'voyage';
+alter table public.profiles add column if not exists objectives jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists notes text not null default '';
+alter table public.profiles add column if not exists start_month text;
+alter table public.profiles add column if not exists grocery_tips jsonb not null default '[]'::jsonb;
+alter table public.fixed_expenses add column if not exists renewal date;
+alter table public.monthly_budgets add column if not exists review text not null default '';
 
 -- ---------------------------------------------------------------------
 -- 10. Fonds d'urgence (une ligne par utilisateur)

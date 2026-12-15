@@ -142,6 +142,41 @@ export function effectiveAllocations(state: BudgetState, month: MonthKey): Alloc
   return prev ? prev.allocations : emptyAllocations();
 }
 
+/** « Mois n° 1 à 12 » du cahier : compté depuis le premier mois du cahier, puis recommence */
+export function monthNumber(state: BudgetState, month: MonthKey): number {
+  const first = state.profile.startMonth ?? [...state.months].map((m) => m.month).sort()[0] ?? month;
+  const diff = monthDiff(first, month);
+  return (((diff % 12) + 12) % 12) + 1;
+}
+
+export const MONTH_QUOTES = [
+  "Chaque euro mis de côté est une promesse que tu te fais à toi-même.",
+  "Ce n'est pas ce que tu gagnes qui compte, c'est ce que tu décides de garder.",
+  "Un budget n'est pas une prison, c'est une carte pour aller où tu veux.",
+  "Petit à petit, tes économies deviennent tes libertés.",
+  "Dépenser en conscience, c'est aussi prendre soin de toi.",
+  "Tu n'as pas besoin d'en faire plus, juste d'y voir plus clair.",
+  "Célèbre chaque objectif atteint, même le plus petit.",
+  "Ton futur toi te remercie à chaque euro mis de côté.",
+  "La sérénité commence quand on connaît ses chiffres.",
+  "Un mois imparfait est un mois dont tu apprends quelque chose.",
+  "Chaque projet épargné est un rêve qui prend forme.",
+  "Tu construis, mois après mois, une vie plus libre et plus douce.",
+];
+
+/** Contributions d'épargne du mois, par projet (« Épargne du mois : Projet / Montant ») */
+export function monthSavingsLines(state: BudgetState, month: MonthKey) {
+  const inM = (c: Contribution) => monthOf(c.date) === month;
+  const lines: { label: string; amount: Cents }[] = [];
+  const ef = sum(state.emergencyFund.contributions.filter(inM).map((c) => c.amount));
+  if (ef) lines.push({ label: "Fonds d'urgence", amount: ef });
+  for (const p of state.savingsProjects) { const v = sum(p.contributions.filter(inM).map((c) => c.amount)); if (v) lines.push({ label: p.name, amount: v }); }
+  for (const t of state.travelProjects) { const v = sum(t.contributions.filter(inM).map((c) => c.amount)); if (v) lines.push({ label: `${t.kind === "weekend" ? "Week-end" : "Voyage"} ${t.destination}`, amount: v }); }
+  const cases = state.challenge.checks.filter((c) => monthOf(c.date) === month).length;
+  if (cases) lines.push({ label: `Défi des 100 cases (${cases} case${cases > 1 ? "s" : ""})`, amount: cases * state.challenge.caseValue });
+  return lines;
+}
+
 export function allocationTotal(a: Allocations): Cents {
   return sum(Object.values(a.envelopes)) + a.emergency + sum(Object.values(a.projects)) + a.travel + (a.weekend ?? 0) + a.challenge;
 }

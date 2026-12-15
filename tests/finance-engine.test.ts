@@ -278,3 +278,31 @@ describe("Saisie rapide : dépenses à prévoir et week-end", () => {
     expect(calls[0]).toMatchObject({ name: "add_to_savings", input: { target: "weekend", amount: 40 } });
   });
 });
+
+describe("Cahier Budget Serein (v2)", () => {
+  it("Mois n° 1 à 12 depuis le premier mois du cahier, puis recommence", async () => {
+    const { monthNumber, MONTH_QUOTES } = await import("@/lib/finance-engine");
+    const s = applyActions(createEmptyState(), [{ type: "patch_profile", patch: { startMonth: "2026-03" } }]);
+    expect(monthNumber(s, "2026-03")).toBe(1);
+    expect(monthNumber(s, "2026-12")).toBe(10);
+    expect(monthNumber(s, "2027-03")).toBe(1);
+    expect(MONTH_QUOTES[9]).toMatch(/imparfait/);
+  });
+  it("une sauvegarde v1 reçoit 4 objectifs vides, des notes et des astuces (migration douce)", () => {
+    const v1 = createEmptyState() as unknown as Record<string, unknown>;
+    const profile = { ...(v1.profile as object) } as Record<string, unknown>;
+    delete profile.objectives; delete profile.notes; delete profile.groceryTips; delete profile.startMonth;
+    const s = applyActions({ ...v1, profile, months: [{ id: "m", month: M, incomeLines: [], openingBalance: 0, allocations: { envelopes: {}, emergency: 0, projects: {}, travel: 0, challenge: 0 }, paidIds: [], smallVictory: "" }] } as unknown as BudgetState, []);
+    expect(s.profile.objectives).toHaveLength(4);
+    expect(s.profile.notes).toBe("");
+    expect(s.profile.groceryTips.length).toBeGreaterThan(0);
+    expect(s.months[0].review).toBe("");
+  });
+  it("Épargne du mois : Projet / Montant", async () => {
+    const { monthSavingsLines } = await import("@/lib/finance-engine");
+    const s = createExampleState(TODAY);
+    const lines = monthSavingsLines(s, M);
+    expect(lines.find((l) => l.label === "Fonds d'urgence")).toBeTruthy();
+    expect(lines.some((l) => l.label.startsWith("Voyage"))).toBe(true);
+  });
+});

@@ -2,7 +2,7 @@
  * Fonctionne à la racine d'un domaine comme dans un sous-dossier (GitHub Pages).
  * Coquille de l'app en cache ; réseau d'abord pour les pages ; jamais de cache
  * pour /api ni pour Supabase (données personnelles). */
-const VERSION = "pfb-v2";
+const VERSION = "pfb-v3";
 const BASE = new URL(self.registration.scope).pathname; // ex. « / » ou « /petit-fute-budget/ »
 const SHELL = [BASE, BASE + "manifest.json", BASE + "icons/icon-192.png", BASE + "icons/icon-512.png", BASE + "icons/apple-touch-icon.png"];
 

@@ -72,23 +72,57 @@ export function Money({ value, className, signed }: { value: Cents; className?: 
   return <span className={cx("num whitespace-nowrap", className)}>{signed ? (value < 0 ? "− " : "+ ") : value < 0 ? "− " : ""}{s}</span>;
 }
 
-/** Jauge 25 / 50 / 75 / 100 % */
-export function Gauge({ percent, tone = "sauge", label, compact }: { percent: number; tone?: "sauge" | "eau" | "ardoise" | "corail"; label?: string; compact?: boolean }) {
+/** « Ma jauge » du cahier : une rangée de 20 ronds, repères 25 / 50 / 75 / 100 % */
+export function Gauge({ percent, label, compact }: { percent: number; tone?: string; label?: string; compact?: boolean }) {
   const p = Math.max(0, Math.min(100, percent));
-  const bar = { sauge: "bg-sauge", eau: "bg-eau", ardoise: "bg-ardoise", corail: "bg-corail" }[tone];
+  const filled = Math.floor(p / 5);
   return (
     <div role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
-      <div className="relative h-3 overflow-hidden rounded-full bg-menthe">
-        <div className={cx("h-full rounded-full transition-[width] duration-500", bar)} style={{ width: `${p}%` }} />
-        {[25, 50, 75].map((m) => <span key={m} className="absolute top-0 h-full w-px bg-white/80" style={{ left: `${m}%` }} />)}
+      <div className="flex justify-between gap-[3px]">
+        {Array.from({ length: 20 }, (_, i) => (
+          <span key={i} className={cx("aspect-square max-w-[16px] flex-1 rounded-full border-[1.5px] transition", i < filled ? "border-sauge bg-sauge" : "border-ligne bg-white")} />
+        ))}
       </div>
       {!compact && (
         <div className="mt-1.5 grid grid-cols-4 text-[11px] font-semibold">
           {[25, 50, 75, 100].map((m) => (
-            <span key={m} className={cx("text-right num", p >= m ? "text-sauge" : "text-doux/60")}>{p >= m ? "✓ " : ""}{m}%</span>
+            <span key={m} className={cx("text-right num", p >= m ? "text-sauge-fonce" : "text-doux/60")}>{p >= m ? "✓ " : ""}{m}%</span>
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** En-tête de page façon cahier : titre Poppins centré + sous-titre */
+export function PageHeader({ title, subtitle, children }: { title: ReactNode; subtitle?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="pt-1 text-center">
+      <h1 className="text-[23px] font-bold leading-tight text-foret">{title}</h1>
+      {subtitle && <p className="mx-auto mt-1 max-w-[34ch] text-[13px] italic text-doux">{subtitle}</p>}
+      {children}
+    </header>
+  );
+}
+
+/** En-tête de tableau façon cahier (bandeau pastel, libellés en capitales) */
+export function THead({ cols, template }: { cols: string[]; template: string }) {
+  return (
+    <div className="etiquette grid gap-2 rounded-xl bg-eau px-3 py-2 !text-foret" style={{ gridTemplateColumns: template }}>
+      {cols.map((c, i) => <span key={c} className={i === 0 ? "" : "text-right"}>{c}</span>)}
+    </div>
+  );
+}
+
+/** Ligne « TOTAL … € » encadrée, comme au bas des tableaux du cahier */
+export function TotalLine({ label, value, children }: { label: string; value: Cents; children?: ReactNode }) {
+  return (
+    <div className="mt-3 rounded-xl border border-ligne bg-panel px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="etiquette">{label}</span>
+        <Money value={value} className="text-[16px] font-extrabold text-foret" />
+      </div>
+      {children}
     </div>
   );
 }

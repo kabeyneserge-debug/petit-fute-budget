@@ -24,6 +24,14 @@ export interface Profile {
   /** Enveloppes libres proposées pour répartir le reste à vivre */
   envelopeNames: string[];
   onboarded: boolean;
+  /** Mes 4 objectifs (« Objectif 1 … Pour le … ») */
+  objectives: { title: string; forDate: ISODate | null; done: boolean }[];
+  /** Notes libres */
+  notes: string;
+  /** Premier mois du cahier (« Mois n° 1 ») */
+  startMonth: MonthKey | null;
+  /** Budget courses : mes astuces pour dépenser moins */
+  groceryTips: string[];
 }
 
 export interface IncomeLine {
@@ -53,6 +61,8 @@ export interface MonthlyBudget {
   paidIds: ID[];
   /** Ma petite victoire du mois */
   smallVictory: string;
+  /** Bilan du mois (texte libre) */
+  review?: string;
 }
 
 export interface FixedExpense {
@@ -63,6 +73,8 @@ export interface FixedExpense {
   isSubscription: boolean;
   /** « Garder ? » — false = abonnement repéré comme inutile, à résilier */
   keep: boolean;
+  /** Abonnement : date de renouvellement */
+  renewal?: ISODate | null;
 }
 
 export interface Debt {

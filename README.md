@@ -10,7 +10,9 @@ son budget calculé et sauvegardé automatiquement.
 - **Supabase** : PostgreSQL, Auth (e-mail + « Tester tout de suite » anonyme), Row Level Security
 - **Agent IA** Claude (Tool Use) pour la saisie en langage naturel + **moteur de calcul déterministe** testé
 
-📄 Spécifications produit & UX/UI complètes : [`docs/SPECIFICATIONS.md`](docs/SPECIFICATIONS.md)
+📄 Spécifications produit & UX/UI complètes : [`docs/SPECIFICATIONS.md`](docs/SPECIFICATIONS.md) — la section 9 décrit la refonte v2 « Cahier Budget Serein » (16 pages du cahier, palette relevée sur le PDF, migration et plan de mise à jour).
+
+🌐 Application en ligne : https://kabeyneserge-debug.github.io/petit-fute-budget/ · installation : https://kabeyneserge-debug.github.io/petit-fute-budget/installer/
 
 ---
 
@@ -197,7 +199,7 @@ Même interface, même moteur, parseur local à la place de l'IA, budget d'exemp
 ## Qualité & vérifications effectuées
 
 - PWA vérifiée dans Chrome (export GitHub Pages servi sous `/petit-fute-budget/`) : manifeste sans erreur, service worker actif, aucun critère d'installabilité manquant.
-- `npm test` : 21 tests du moteur (cascade, ÷ 12 exact, échéanciers, habitudes, fonds d'urgence, projets, voyage, 100 cases, pause 7 jours, calendrier, bilan, parseur).
+- `npm test` : 30 tests du moteur (cascade, ÷ 12 exact, échéanciers, habitudes, fonds d'urgence, projets, voyage, 100 cases, pause 7 jours, calendrier, bilan, parseur).
 - `next build` : compilation TypeScript stricte sans erreur.
 - `schema.sql` exécuté sur PostgreSQL 16 (schéma `auth` simulé) : isolation RLS entre utilisateurs vérifiée, rôle `anon` refusé, limite de 4 projets, suppression de compte en cascade, et insertion/upsert de toutes les lignes générées par l'app.
 

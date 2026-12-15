@@ -1,18 +1,15 @@
 "use client";
 import { useMemo, useState } from "react";
 import { addMonths, computeMonth, dateLabel, dateInMonth, formatEUR, monthLabel } from "@/lib/finance-engine";
-import { Badge, Card, cx, Icon, Money, Quote, Tabs } from "../ui";
-import { MonthSwitcher, type ViewProps } from "./shared";
-import { AllocationPanel, ChargesPanel, JournalPanel } from "./BudgetPanels";
-import { PAGE_THEME, usePageTheme } from "@/lib/themes";
+import { Badge, Card, cx, Icon, inputCls, Money, PageHeader, Quote } from "../ui";
+import { CahierTabs, MonthSwitcher, type ViewProps } from "./shared";
+import { AnnuellesPage, CadeauxPage, CoursesPage, DettesPage, FixesPage, ObjectifsPage } from "./CahierPages";
+import { AllocationPanel } from "./BudgetPanels";
+import { PAGE_THEME, usePageTheme, type ThemeName } from "@/lib/themes";
 
-type Tab = "charges" | "repartir" | "journal";
 
-export default function HomeView(props: ViewProps) {
+function DepartPage(props: ViewProps) {
   const { report: r, state, month, setMonth, today, dispatch } = props;
-  usePageTheme(PAGE_THEME.accueil);
-  const [tab, setTab] = useState<Tab>("charges");
-  const [editGoal, setEditGoal] = useState(false);
   const [goal, setGoal] = useState(state.profile.annualGoal);
   const [why, setWhy] = useState(state.profile.annualGoalWhy);
 
@@ -60,10 +57,7 @@ export default function HomeView(props: ViewProps) {
     <div className="space-y-4">
       <MonthSwitcher month={month} setMonth={setMonth} today={today} />
 
-      <div>
-        <h1 className="text-[22px] font-extrabold leading-tight text-foret">Ma photo de situation</h1>
-        <p className="text-[13px] text-doux">Pas de jugement : juste une photo de ta situation aujourd&apos;hui.</p>
-      </div>
+      <PageHeader title="Mon point de départ" subtitle="Pas de jugement : juste une photo de ma situation aujourd'hui" />
 
       {r.alerts.length > 0 && (
         <div className="space-y-2">
@@ -80,31 +74,25 @@ export default function HomeView(props: ViewProps) {
       <div className="grid grid-cols-2 gap-2.5">
         {photo.map((p) => (
           <div key={p.label} className="rounded-2xl border border-ligne bg-white px-3.5 py-3">
-            <p className="text-[12px] font-semibold text-doux">{p.label}</p>
+            <p className="etiquette">{p.label}</p>
             <Money value={p.value} className={cx("mt-0.5 block text-[19px] font-extrabold", p.tone)} />
             {p.hint && <p className="mt-0.5 text-[11px] leading-tight text-doux">{p.hint}</p>}
           </div>
         ))}
       </div>
 
-      <Card title="Mon objectif financier de l'année" right={<button className="text-[13px] font-semibold text-sauge" onClick={() => { setGoal(state.profile.annualGoal); setWhy(state.profile.annualGoalWhy); setEditGoal(!editGoal); }}>{editGoal ? "Fermer" : "Modifier"}</button>}>
-        {editGoal ? (
-          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); dispatch({ type: "patch_profile", patch: { annualGoal: goal.trim(), annualGoalWhy: why.trim() } }); setEditGoal(false); }}>
-            <input className="h-10 w-full rounded-xl border border-ligne px-3" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Ex. 3 mois de coussin de sécurité" aria-label="Objectif" />
-            <textarea className="min-h-[72px] w-full rounded-xl border border-ligne px-3 py-2" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Pourquoi c'est important pour moi" aria-label="Pourquoi" />
-            <button className="h-10 w-full rounded-xl bg-sauge font-semibold text-white">Enregistrer</button>
-          </form>
-        ) : state.profile.annualGoal ? (
-          <>
-            <p className="text-[16px] font-bold text-sauge-fonce">{state.profile.annualGoal}</p>
-            {state.profile.annualGoalWhy && <p className="mt-1 text-[13px] text-doux"><span className="font-semibold">Pourquoi c&apos;est important pour moi : </span>{state.profile.annualGoalWhy}</p>}
-          </>
-        ) : (
-          <p className="text-[13px] text-doux">Un budget n&apos;est pas une prison, c&apos;est une carte pour aller où tu veux. Où veux-tu aller cette année ?</p>
-        )}
+      <Card title={<span className="etiquette">Mon objectif financier de l&apos;année</span>}>
+        <textarea className={cx(inputCls, "h-20 py-2")} value={goal} onChange={(e) => setGoal(e.target.value)}
+          onBlur={() => goal.trim() !== state.profile.annualGoal && dispatch({ type: "patch_profile", patch: { annualGoal: goal.trim() } })}
+          placeholder="Ex. Constituer 3 mois de coussin de sécurité" aria-label="Mon objectif financier de l'année" />
+      </Card>
+      <Card title={<span className="etiquette">Pourquoi c&apos;est important pour moi</span>}>
+        <textarea className={cx(inputCls, "h-20 py-2")} value={why} onChange={(e) => setWhy(e.target.value)}
+          onBlur={() => why.trim() !== state.profile.annualGoalWhy && dispatch({ type: "patch_profile", patch: { annualGoalWhy: why.trim() } })}
+          placeholder="Ex. Dormir tranquille, même si la voiture tombe en panne" aria-label="Pourquoi c'est important pour moi" />
       </Card>
 
-      <Card title="La cascade du mois" subtitle={r.income > 0 ? `Calculée automatiquement dès l'entrée du salaire de ${monthLabel(month, false)}.` : fc.isForecast ? "Prévision avec ton dernier salaire : saisis le vrai montant le jour de paie." : "Ajoute ton salaire : je déduis tout le reste automatiquement."}
+      <Card title={<span className="etiquette">La cascade du mois</span>} subtitle={r.income > 0 ? `Calculée automatiquement dès l'entrée du salaire de ${monthLabel(month, false)}.` : fc.isForecast ? "Prévision avec ton dernier salaire : saisis le vrai montant le jour de paie." : "Ajoute ton salaire : je déduis tout le reste automatiquement."}
         right={fc.isForecast ? <Badge tone="ardoise">Prévision</Badge> : undefined}>
         <ol className="space-y-1.5">
           {steps.map((s) => (
@@ -114,17 +102,17 @@ export default function HomeView(props: ViewProps) {
                   <span className={cx("truncate text-[13px]", s.kind === "total" ? "font-bold text-foret" : "text-doux")}>{s.kind === "out" ? "− " : s.kind === "total" ? "= " : ""}{s.label}</span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-menthe">
-                  <div className={cx("h-full rounded-full", s.kind === "in" ? "bg-sauge" : s.kind === "total" ? (s.value < 0 ? "bg-corail" : "bg-ardoise") : "bg-eau")}
+                  <div className={cx("h-full rounded-full", s.kind === "in" ? "bg-sauge" : s.kind === "total" ? (s.value < 0 ? "bg-corail" : "bg-sauge-fonce") : "bg-eau")}
                     style={{ width: `${Math.min(100, (Math.abs(s.value) / scale) * 100)}%` }} />
                 </div>
               </div>
-              <Money value={s.value} className={cx("text-right text-[14px] font-bold", s.kind === "total" ? (s.value < 0 ? "text-[#a8432b]" : "text-ardoise") : s.kind === "in" ? "text-sauge" : "text-foret")} />
+              <Money value={s.value} className={cx("text-right text-[14px] font-bold", s.kind === "total" ? (s.value < 0 ? "text-[#a8432b]" : "text-sauge-fonce") : s.kind === "in" ? "text-sauge" : "text-foret")} />
             </li>
           ))}
         </ol>
       </Card>
 
-      <Card title={`Aperçu de ${monthLabel(next)}`} subtitle="Tes charges du mois prochain, visibles dès maintenant pour t'organiser en avance."
+      <Card title={<span className="etiquette">Aperçu de {monthLabel(next)}</span>} subtitle="Tes charges du mois prochain, visibles dès maintenant pour t'organiser en avance."
         right={<Badge tone="ardoise">À venir</Badge>}>
         <div className="grid grid-cols-3 gap-2 text-center">
           {[
@@ -166,14 +154,39 @@ export default function HomeView(props: ViewProps) {
 
       <Quote>Chaque euro mis de côté est une promesse que tu te fais à toi-même.</Quote>
 
-      <Tabs<Tab> value={tab} onChange={setTab} options={[
-        { value: "charges", label: "Revenus & charges" },
-        { value: "repartir", label: `Répartir · ${formatEUR(unallocated)}` },
-        { value: "journal", label: "Journal" },
-      ]} />
-      {tab === "charges" && <ChargesPanel {...props} />}
-      {tab === "repartir" && <AllocationPanel {...props} />}
-      {tab === "journal" && <JournalPanel {...props} />}
+    </div>
+  );
+}
+
+type Page = "depart" | "objectifs" | "fixes" | "annuelles" | "courses" | "cadeaux" | "dettes" | "repartir";
+
+export const ACCUEIL_PAGES: { key: Page; label: string; theme: ThemeName }[] = [
+  { key: "depart", label: "Mon point de départ", theme: PAGE_THEME.depart },
+  { key: "objectifs", label: "Mes 4 objectifs", theme: PAGE_THEME.objectifs },
+  { key: "fixes", label: "Dépenses fixes & abonnements", theme: PAGE_THEME.fixes },
+  { key: "annuelles", label: "Mes dépenses annuelles", theme: PAGE_THEME.annuelles },
+  { key: "courses", label: "Budget courses", theme: PAGE_THEME.courses },
+  { key: "cadeaux", label: "Budget cadeaux & fêtes", theme: PAGE_THEME.cadeaux },
+  { key: "dettes", label: "Mes dettes & remboursements", theme: PAGE_THEME.dettes },
+  { key: "repartir", label: "Répartir mon reste à vivre", theme: PAGE_THEME.repartir },
+];
+
+/** Accueil : les pages « budget » du cahier, chacune dans sa couleur */
+export default function HomeView(props: ViewProps) {
+  const [page, setPage] = useState<Page>("depart");
+  usePageTheme(ACCUEIL_PAGES.find((p) => p.key === page)!.theme);
+  return (
+    <div className="space-y-4">
+      <CahierTabs value={page} onChange={(p) => { setPage(p); window.scrollTo({ top: 0 }); }} pages={ACCUEIL_PAGES} />
+      {page !== "depart" && page !== "objectifs" && <MonthSwitcher month={props.month} setMonth={props.setMonth} today={props.today} />}
+      {page === "depart" && <DepartPage {...props} />}
+      {page === "objectifs" && <ObjectifsPage {...props} />}
+      {page === "fixes" && <FixesPage {...props} />}
+      {page === "annuelles" && <AnnuellesPage {...props} />}
+      {page === "courses" && <CoursesPage {...props} />}
+      {page === "cadeaux" && <CadeauxPage {...props} />}
+      {page === "dettes" && <DettesPage {...props} />}
+      {page === "repartir" && <><PageHeader title="Répartir mon reste à vivre" subtitle="Chaque euro reçoit une mission" /><AllocationPanel {...props} /></>}
     </div>
   );
 }

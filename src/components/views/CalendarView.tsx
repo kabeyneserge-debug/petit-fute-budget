@@ -1,11 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
 import { computeCalendar, dateLabel, formatEUR, formatEURShort } from "@/lib/finance-engine";
-import { AmountInput, Badge, Card, cx, Empty, Money, Quote } from "../ui";
+import { AmountInput, Badge, Card, cx, Empty, Money, PageHeader, Quote } from "../ui";
 import { MonthSwitcher, type ViewProps } from "./shared";
 import { PAGE_THEME, usePageTheme } from "@/lib/themes";
 
-const DOT = { income: "#3FA37A", debit: "#E07A5F", event: "#8A6AD8" } as const;
+const DOT = { income: "#348364", debit: "#C44E4E", event: "#935EBD" } as const; // menthe, corail, lavande du cahier
 const WEEKDAYS = ["L", "M", "M", "J", "V", "S", "D"];
 
 export default function CalendarView({ state, month, setMonth, today, dispatch }: ViewProps) {
@@ -28,13 +28,11 @@ export default function CalendarView({ state, month, setMonth, today, dispatch }
     <div className="space-y-4">
       <MonthSwitcher month={month} setMonth={(m) => { setMonth(m); setSelected(1); }} today={today} />
 
-      <div>
-        <h1 className="text-[22px] font-extrabold text-foret">Calendrier financier</h1>
-        <div className="mt-1 flex flex-wrap gap-3 text-[12px] font-semibold text-doux">
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.income }} /> Revenus</span>
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.debit }} /> Prélèvements, crédits & prévus</span>
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.event }} /> Événements de vie</span>
-        </div>
+      <PageHeader title="Calendrier financier" subtitle="Ce qui entre, ce qui sort, jour après jour" />
+      <div className="flex flex-wrap justify-center gap-3 text-[12px] font-semibold text-doux">
+        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.income }} /> Revenus</span>
+        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.debit }} /> Prélèvements, crédits & prévus</span>
+        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: DOT.event }} /> Événements de vie</span>
       </div>
 
       <Card className="p-3">

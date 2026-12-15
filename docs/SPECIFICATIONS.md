@@ -221,3 +221,62 @@ Saisie rapide : « facture EDF en attente 120 € le mois prochain ».
 ### Le mois prochain, visible à l'avance
 - Carte **Aperçu du mois prochain** sur l'Accueil : salaire prévu, charges fixes, crédits (avec les crédits qui se terminent), dépenses prévues, provisions, habitudes, reste à répartir prévu, et la liste datée des échéances.
 - En ouvrant un mois futur, la cascade et la photo de situation sont calculées en **prévision** à partir du dernier salaire connu (badge « Prévision »), avec toutes les charges fixes déjà affichées.
+
+---
+
+## 9. Refonte v2 « Cahier Budget Serein »
+
+### Palette relevée sur le PDF
+Chaque page du cahier a été échantillonnée (fond, panneau, filet d'accent). Les tons « boutons » et « libellés » sont dérivés de chaque accent en gardant sa teinte, avec un contraste ≥ 4,5:1 (texte blanc sur bouton) et ≥ 6,5:1 (libellés sur le fond). Encre du cahier : `#4A3F55`. Titres en **Poppins** (police du cahier), chiffres en Plus Jakarta Sans à chiffres tabulaires.
+
+| Teinte | Fond | Panneau | Accent | Bouton | Libellé |
+|---|---|---|---|---|---|
+| Jaune crème | `#FFFAE8` | `#F6F0CC` | `#F0D27E` | `#8E7121` | `#6F581A` |
+| Pêche | `#FFF3EC` | `#FCDECC` | `#F6B49C` | `#B95936` | `#8C4329` |
+| Bleu ciel | `#EEF6FC` | `#D8EAF6` | `#9CC6EA` | `#3A78AE` | `#2C5B84` |
+| Abricot | `#FFF4E8` | `#F6E4CC` | `#F0B478` | `#A46629` | `#7B4D1F` |
+| Menthe | `#EEF9F4` | `#D8F0E4` | `#9CD8C0` | `#358263` | `#29634C` |
+| Mauve | `#FBF1F8` | `#EADEEA` | `#D29CC6` | `#B1529C` | `#853C75` |
+| Turquoise | `#EDF8F8` | `#D2EAEA` | `#8ACCCC` | `#347F7F` | `#276060` |
+| Lavande | `#F7F0FC` | `#EADEF0` | `#C6A8DE` | `#935EBD` | `#713F9A` |
+| Pervenche | `#F1F3FD` | `#D8DEF6` | `#A8B4EA` | `#5E70C2` | `#3E51A4` |
+| Rose | `#FFF1F4` | `#F6DEE4` | `#E4A2B4` | `#C14E6D` | `#973550` |
+| Vert sauge | `#F3F8EE` | `#E4EAD8` | `#AECC9C` | `#587F41` | `#436032` |
+| Corail | `#FFF0F0` | `#F6D2D2` | `#F09C9C` | `#C44E4E` | `#9A3333` |
+
+### Les 16 parties du cahier dans l'application
+
+| # | Page du cahier (intitulé exact) | Où | Couleur (comme le PDF) |
+|---|---|---|---|
+| 1 | Mon point de départ — « Pas de jugement : juste une photo de ma situation aujourd'hui » | Accueil | Jaune crème |
+| 2 | Comment utiliser ce cahier (4 étapes) & Mes 4 objectifs (« Pour le… ») | Accueil | Pêche ; objectifs rose / bleu / vert / mauve |
+| 3 | Dépenses fixes & abonnements — Dépense fixe / Montant / Jour du mois / Total mensuel ; Abonnement / Prix / Renouvellement / Garder ? | Accueil | Bleu ciel |
+| 4 | Mes dépenses annuelles — Dépense / Montant / Échéance / Par mois ; Total annuel ; total ÷ 12 | Accueil | Abricot |
+| 5 | Budget courses — Par semaine / Par mois ; Mois / Prévu / Dépensé / Écart ; Mes astuces | Accueil | Menthe |
+| 6 | Budget cadeaux & fêtes — Occasion / Personne, Date, Budget, Dépensé ; Total de l'année ; ÷ 12 | Accueil | Mauve |
+| 7 | Mon projet voyage — Destination, Départ, Durée, Voyageurs ; Poste Prévu / Réel ; Combien mettre de côté ? ; Ma jauge d'épargne ; Mes envies sur place (+ Week-end) | Projets & Défis | Turquoise (week-end : abricot) |
+| 8 | Mon projet d'épargne ×4 — Mon projet, Objectif, Pour le, À mettre de côté par mois, Ma jauge, Date / Versement / Total épargné, Pourquoi ce projet compte pour moi | Projets & Défis | Projets 1–4 : lavande, bleu ciel, pervenche, mauve |
+| 9 | Mon fonds d'urgence — Dépenses essentielles × mois = Mon objectif de sécurité ; Ma jauge ; Date / Versement / Total épargné | Projets & Défis | Rose |
+| 10 | Défi des 100 cases — Chaque case vaut ; grille 1–100 ; Total à la dernière case : 100 × … | Projets & Défis | Menthe |
+| 11 | Mes dettes & remboursements — Dette / Total / Mensualité / Reste dû / Fin ; Ma petite victoire du mois | Accueil | Vert sauge |
+| 12 | Mois n° 1 à 12 & Suivi des dépenses — Mois de ; Mes revenus ; Mes dépenses fixes (payé) ; Épargne du mois (Projet / Montant) ; Total revenus / Total dépenses / Reste du mois ; Date / Description / Catégorie / Montant ; Bilan du mois ; la phrase du mois | Bilan & Règles IA | Mois 1→12 : rose, lavande, menthe, pêche, bleu ciel, jaune, corail, pervenche, sauge, abricot, mauve, turquoise |
+| 13 | Mon bilan de l'année — Mois / Revenus / Dépenses / Épargné ; Total épargné sur l'année | Bilan & Règles IA | Jaune crème |
+| 14 | Mes victoires financières — liste à cocher | Bilan & Règles IA | Lavande |
+| 15 | Avant d'acheter… — Mon envie / Prix / J'y repense le / Décision | Projets & Défis | Mauve |
+| 16 | Notes — page lignée | Bilan & Règles IA | Menthe |
+
+Pages propres à l'application, conservées : Répartir mon reste à vivre (pervenche), Calendrier financier (bleu ciel), Règles IA (pervenche), Compte (pêche), page d'installation (turquoise). « Ma jauge » reprend la rangée de ronds du cahier (20 ronds, repères 25 / 50 / 75 / 100 %). « Mois n° 1 » = premier mois du cahier de l'utilisateur ; la numérotation repart à 1 après le 12ᵉ mois.
+
+### Calcul automatique
+Inchangé et toujours déterministe : toute saisie (salaire, dépense fixe, dette, dépense annuelle, cadeau, habitude) relance la cascade, les lissages ÷ 12, les échéanciers et le reste à vivre (30 tests).
+
+### Plan de mise à jour de l'application déjà installée
+1. **Données locales** (budgets enregistrés sur les téléphones) : `normalizeState()` complète les anciennes sauvegardes au chargement (4 objectifs vides, notes, astuces courses, « Mois n° 1 », bilan du mois, renouvellement, type de voyage). Rien n'est perdu.
+2. **Supabase** (quand les comptes seront branchés) : exécuter une fois `supabase/migrations/20261215_cahier_budget_serein.sql` (idempotent, sans suppression). Une base neuve utilise directement `supabase/schema.sql`. Les sauvegardes envoient `defaultToNull: false` : une colonne absente prend sa valeur par défaut.
+3. **Publication** : `git push` sur `main` → le workflow GitHub teste, construit et publie sur la branche `gh-pages`.
+   ```bash
+   npm test && npm run build:pages   # vérification locale
+   git add -A && git commit -m "v2 Cahier Budget Serein"
+   git push origin main              # publication automatique (≈ 2 min)
+   ```
+4. **Téléphones** : le service worker passe en `pfb-v3` ; les pages sont chargées « réseau d'abord », donc l'app installée affiche la nouvelle version à sa prochaine ouverture, sans réinstallation.

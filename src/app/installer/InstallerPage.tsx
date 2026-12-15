@@ -8,7 +8,7 @@ import { usePageTheme } from "@/lib/themes";
 
 /** Page publique /installer : cible du QR code et affiche A4 imprimable. */
 export default function InstallerPage() {
-  usePageTheme("vert");
+  usePageTheme("turquoise");
   // Si l'app a été ajoutée depuis cette page, elle s'ouvre directement sur le budget
   useEffect(() => { if (isStandalone()) window.location.replace(withBase("/")); }, []);
   return (

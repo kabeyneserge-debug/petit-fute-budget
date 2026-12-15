@@ -2,27 +2,35 @@
 
 /* Palette Petit Futé Budget — fraîche, lumineuse, apaisante */
 @theme {
-  --color-menthe: #EEF7F2;      /* fond principal */
-  --color-ligne: #CBE5D8;       /* bordures fines */
-  --color-sauge: #3B8C6E;       /* primaire : titres, jauges, validation, épargne */
-  --color-sauge-fonce: #2D6E56; /* hover */
-  --color-eau: #7AB89E;         /* secondaire : cases actives, barres */
+  --color-menthe: #FFFAE8;      /* fond de la page (change avec la page ouverte) */
+  --color-panel: #F6F0CC;       /* panneaux teintés */
+  --color-ligne: #F0D27E;       /* filets et bordures (accent pastel du cahier) */
+  --color-sauge: #8E7121;       /* boutons, jauges, validation */
+  --color-sauge-fonce: #6F581A; /* libellés et chiffres colorés */
+  --color-eau: #F0D27E;         /* barres, cases cochées, en-têtes de tableau */
   --color-corail: #E07A5F;      /* accent chaleureux : badges, alertes douces, victoires */
   --color-ardoise: #5C7AEA;     /* projections & graphiques */
-  --color-foret: #2B2A35;       /* texte principal (neutre, lisible sur tous les pastels) */
-  --color-doux: #625F73;        /* texte secondaire */
+  --color-foret: #4A3F55;       /* encre du cahier : texte principal */
+  --color-doux: #6B6070;        /* texte secondaire */
+  --font-titre: "Poppins", "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 html, body { background: var(--color-menthe); color: var(--color-foret); }
 
-/* Une couleur pastel par page : les utilitaires bg-menthe, border-ligne, bg-sauge, text-sauge-fonce, bg-eau… suivent la page ouverte */
-[data-pf="rose"] { --color-menthe: #FDF1F6; --color-ligne: #F6D3E2; --color-sauge: #C2477C; --color-sauge-fonce: #9E2F60; --color-eau: #F2A6C4; }
-[data-pf="violet"] { --color-menthe: #F5F0FE; --color-ligne: #E2D8FA; --color-sauge: #7A5AC8; --color-sauge-fonce: #5E40AA; --color-eau: #BBA8F0; }
-[data-pf="bleu"] { --color-menthe: #EEF5FD; --color-ligne: #CFE1F6; --color-sauge: #3A78C2; --color-sauge-fonce: #2A5E9E; --color-eau: #9CC3EE; }
-[data-pf="vert"] { --color-menthe: #EEF7F2; --color-ligne: #CBE5D8; --color-sauge: #2F8463; --color-sauge-fonce: #246B50; --color-eau: #8CC9AE; }
-[data-pf="jaune"] { --color-menthe: #FEF9E6; --color-ligne: #F5E7B0; --color-sauge: #9A7300; --color-sauge-fonce: #7A5B00; --color-eau: #F2D46B; }
-[data-pf="orange"] { --color-menthe: #FEF2E8; --color-ligne: #F8D8C2; --color-sauge: #BF5A1A; --color-sauge-fonce: #9A4612; --color-eau: #F6B583; }
+/* Palette du Cahier Budget Serein : une couleur chaude par page (relevée sur le PDF) */
+[data-pf="jaune"] { --color-menthe: #FFFAE8; --color-panel: #F6F0CC; --color-ligne: #F0D27E; --color-eau: #F0D27E; --color-sauge: #8E7121; --color-sauge-fonce: #6F581A; }
+[data-pf="peche"] { --color-menthe: #FFF3EC; --color-panel: #FCDECC; --color-ligne: #F6B49C; --color-eau: #F6B49C; --color-sauge: #B95936; --color-sauge-fonce: #8C4329; }
+[data-pf="bleu"] { --color-menthe: #EEF6FC; --color-panel: #D8EAF6; --color-ligne: #9CC6EA; --color-eau: #9CC6EA; --color-sauge: #3A78AE; --color-sauge-fonce: #2C5B84; }
+[data-pf="abricot"] { --color-menthe: #FFF4E8; --color-panel: #F6E4CC; --color-ligne: #F0B478; --color-eau: #F0B478; --color-sauge: #A46629; --color-sauge-fonce: #7B4D1F; }
+[data-pf="menthe"] { --color-menthe: #EEF9F4; --color-panel: #D8F0E4; --color-ligne: #9CD8C0; --color-eau: #9CD8C0; --color-sauge: #358263; --color-sauge-fonce: #29634C; }
+[data-pf="mauve"] { --color-menthe: #FBF1F8; --color-panel: #EADEEA; --color-ligne: #D29CC6; --color-eau: #D29CC6; --color-sauge: #B1529C; --color-sauge-fonce: #853C75; }
+[data-pf="turquoise"] { --color-menthe: #EDF8F8; --color-panel: #D2EAEA; --color-ligne: #8ACCCC; --color-eau: #8ACCCC; --color-sauge: #347F7F; --color-sauge-fonce: #276060; }
+[data-pf="lavande"] { --color-menthe: #F7F0FC; --color-panel: #EADEF0; --color-ligne: #C6A8DE; --color-eau: #C6A8DE; --color-sauge: #935EBD; --color-sauge-fonce: #713F9A; }
+[data-pf="pervenche"] { --color-menthe: #F1F3FD; --color-panel: #D8DEF6; --color-ligne: #A8B4EA; --color-eau: #A8B4EA; --color-sauge: #5E70C2; --color-sauge-fonce: #3E51A4; }
+[data-pf="rose"] { --color-menthe: #FFF1F4; --color-panel: #F6DEE4; --color-ligne: #E4A2B4; --color-eau: #E4A2B4; --color-sauge: #C14E6D; --color-sauge-fonce: #973550; }
+[data-pf="sauge"] { --color-menthe: #F3F8EE; --color-panel: #E4EAD8; --color-ligne: #AECC9C; --color-eau: #AECC9C; --color-sauge: #587F41; --color-sauge-fonce: #436032; }
+[data-pf="corail"] { --color-menthe: #FFF0F0; --color-panel: #F6D2D2; --color-ligne: #F09C9C; --color-eau: #F09C9C; --color-sauge: #C44E4E; --color-sauge-fonce: #9A3333; }
 html, body { transition: background-color .25s ease; }
 
 body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
@@ -43,3 +51,7 @@ input, select, textarea { font-size: 16px; } /* évite le zoom automatique sur i
   @page { size: A4; margin: 12mm; }
   html, body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Titres et libellés façon cahier (Poppins) */
+h1, h2, h3, .titre { font-family: var(--font-titre); }
+.etiquette { font-family: var(--font-titre); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-sauge-fonce); }

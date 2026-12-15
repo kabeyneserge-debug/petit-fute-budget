@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource/poppins/500.css";
+import "@fontsource/poppins/600.css";
+import "@fontsource/poppins/700.css";
 import "./globals.css";
 import { BASE_PATH } from "@/lib/base-path";
 
@@ -18,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#FDF1F6",
+  themeColor: "#FFFAE8",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -26,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" data-pf="rose">
+    <html lang="fr" data-pf="jaune">
       <body>{children}</body>
     </html>
   );

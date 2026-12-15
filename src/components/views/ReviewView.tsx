@@ -1,14 +1,24 @@
 "use client";
 import { useMemo, useState, type ReactNode } from "react";
 import { uid } from "@/lib/actions";
-import { computeYear, dateLabel, formatEUR, formatEURShort, habitSuggestions, monthLabel, plural } from "@/lib/finance-engine";
+import { computeYear, dateLabel, formatEUR, formatEURShort, habitSuggestions, monthLabel, monthNumber, plural } from "@/lib/finance-engine";
 const SHORT = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
-import { AddForm, Badge, Button, Card, Check, ConfirmButton, cx, Empty, Icon, inputCls, Money, Quote, Row, Tabs } from "../ui";
-import type { ViewProps } from "./shared";
+import { AddForm, Badge, Button, Card, Check, ConfirmButton, cx, Empty, Icon, inputCls, Money, PageHeader, Quote, Row, TotalLine } from "../ui";
+import { CahierTabs, type ViewProps } from "./shared";
+import { SuiviMensuelPage } from "./CahierPages";
 import { withBase } from "@/lib/base-path";
-import { THEMES, usePageTheme, type ThemeName } from "@/lib/themes";
+import { MONTH_THEMES, PAGE_THEME, usePageTheme, type ThemeName } from "@/lib/themes";
 
-type Tab = "bilan" | "victoires" | "ia" | "compte";
+type Tab = "suivi" | "annee" | "victoires" | "notes" | "ia" | "compte";
+
+const PAGES: { key: Tab; label: string; theme: ThemeName }[] = [
+  { key: "suivi", label: "Suivi mensuel", theme: "rose" },
+  { key: "annee", label: "Mon bilan de l'année", theme: PAGE_THEME.annee },
+  { key: "victoires", label: "Mes victoires financières", theme: PAGE_THEME.victoires },
+  { key: "notes", label: "Notes", theme: PAGE_THEME.notes },
+  { key: "ia", label: "Règles IA", theme: PAGE_THEME.ia },
+  { key: "compte", label: "Compte", theme: PAGE_THEME.compte },
+];
 
 export interface AccountProps {
   mode: "supabase" | "local";
@@ -27,26 +37,36 @@ export interface AccountProps {
 }
 
 export default function ReviewView(props: ViewProps & { account: AccountProps }) {
-  const [tab, setTab] = useState<Tab>("bilan");
-  const TAB_THEME: Record<Tab, ThemeName> = { bilan: "jaune", victoires: "orange", ia: "violet", compte: "vert" };
-  usePageTheme(TAB_THEME[tab]);
-  const dot = (t: Tab) => THEMES[TAB_THEME[t]].primary;
+  const [tab, setTab] = useState<Tab>("suivi");
+  const monthTheme = MONTH_THEMES[monthNumber(props.state, props.month) - 1];
+  usePageTheme(tab === "suivi" ? monthTheme : PAGES.find((p) => p.key === tab)!.theme);
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-[22px] font-extrabold text-foret">Bilan & Règles IA</h1>
-        <p className="text-[13px] text-doux">Regarde le chemin parcouru : il compte autant que l&apos;arrivée.</p>
-      </div>
-      <Tabs<Tab> value={tab} onChange={setTab} options={[
-        { value: "bilan", label: "Bilan 12 mois", color: dot("bilan") },
-        { value: "victoires", label: "Victoires", color: dot("victoires") },
-        { value: "ia", label: "Règles IA", color: dot("ia") },
-        { value: "compte", label: "Compte", color: dot("compte") },
-      ]} />
-      {tab === "bilan" && <Year {...props} />}
+      <CahierTabs value={tab} onChange={(t) => { setTab(t); window.scrollTo({ top: 0 }); }}
+        pages={PAGES.map((p) => (p.key === "suivi" ? { ...p, label: `Mois n° ${monthNumber(props.state, props.month)}`, theme: monthTheme } : p))} />
+      {tab === "suivi" && <SuiviMensuelPage {...props} />}
+      {tab === "annee" && <Year {...props} />}
       {tab === "victoires" && <Victories {...props} />}
+      {tab === "notes" && <Notes {...props} />}
       {tab === "ia" && <Rules {...props} />}
       {tab === "compte" && <Account {...props.account} />}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+function Notes({ state, dispatch }: ViewProps) {
+  const [text, setText] = useState(state.profile.notes);
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Notes" subtitle="Mes idées, mes questions, mes petites réussites" />
+      <div className="rounded-2xl border border-ligne bg-white p-1">
+        <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== state.profile.notes && dispatch({ type: "patch_profile", patch: { notes: text } })}
+          aria-label="Notes" placeholder="Écris librement…"
+          className="block min-h-[60vh] w-full resize-y rounded-xl bg-transparent px-3 text-[15px] leading-[32px] text-foret outline-none"
+          style={{ backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--color-ligne) 31px, var(--color-ligne) 32px)", backgroundAttachment: "local", paddingTop: 2 }} />
+      </div>
+      <p className="text-center text-[11px] text-doux">Enregistré automatiquement.</p>
     </div>
   );
 }
@@ -58,7 +78,8 @@ function Year({ state, month, today }: ViewProps) {
   const max = Math.max(1, ...y.rows.map((r) => Math.max(r.revenus, r.depenses)));
   return (
     <div className="space-y-3">
-      <Card title={`Bilan de l'année ${year}`} subtitle={`Taux d'épargne : ${y.tauxEpargne} % des revenus`}
+      <PageHeader title="Mon bilan de l'année" subtitle="Douze mois, une belle progression" />
+      <Card title={<span className="etiquette">Année {year}</span>} subtitle={`Taux d'épargne : ${y.tauxEpargne} % des revenus`}
         right={<div className="flex gap-1">
           <button className="grid h-8 w-8 place-items-center rounded-lg text-sauge hover:bg-menthe" aria-label="Année précédente" onClick={() => setYear(year - 1)}><Icon name="left" className="h-4 w-4" /></button>
           <button className="grid h-8 w-8 place-items-center rounded-lg text-sauge hover:bg-menthe" aria-label="Année suivante" onClick={() => setYear(year + 1)}><Icon name="right" className="h-4 w-4" /></button>
@@ -67,25 +88,25 @@ function Year({ state, month, today }: ViewProps) {
           {y.rows.map((r) => (
             <div key={r.month} className="flex flex-1 flex-col items-center gap-0.5">
               <div className="flex h-24 w-full items-end justify-center gap-[2px]">
-                <span className="w-1/3 rounded-t bg-sauge/80" style={{ height: `${(r.revenus / max) * 100}%` }} />
-                <span className="w-1/3 rounded-t bg-corail/70" style={{ height: `${(r.depenses / max) * 100}%` }} />
-                <span className="w-1/3 rounded-t bg-ardoise" style={{ height: `${(r.epargne / max) * 100}%` }} />
+                <span className="w-1/3 rounded-t" style={{ height: `${(r.revenus / max) * 100}%`, background: "#9CD8C0" }} />
+                <span className="w-1/3 rounded-t" style={{ height: `${(r.depenses / max) * 100}%`, background: "#F6B49C" }} />
+                <span className="w-1/3 rounded-t" style={{ height: `${(r.epargne / max) * 100}%`, background: "#C6A8DE" }} />
               </div>
               <span className="text-[9px] font-semibold text-doux">{SHORT[Number(r.month.slice(5)) - 1]}</span>
             </div>
           ))}
         </div>
         <div className="mt-2 flex justify-center gap-3 text-[11px] font-semibold text-doux">
-          <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-sauge" />Revenus</span>
-          <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-corail" />Dépenses</span>
-          <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-ardoise" />Épargné</span>
+          <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm" style={{ background: "#9CD8C0" }} />Revenus</span>
+          <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm" style={{ background: "#F6B49C" }} />Dépenses</span>
+          <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm" style={{ background: "#C6A8DE" }} />Épargné</span>
         </div>
       </Card>
 
       <Card className="p-0 overflow-hidden">
         <table className="num w-full text-[12px]">
-          <thead className="bg-menthe/80 text-doux">
-            <tr><th className="px-3 py-2 text-left font-semibold">Mois</th><th className="px-1 py-2 text-right font-semibold">Revenus</th><th className="px-1 py-2 text-right font-semibold">Dépenses</th><th className="px-1 py-2 text-right font-semibold">Épargné</th><th className="px-3 py-2 text-right font-semibold">Total</th></tr>
+          <thead className="etiquette bg-eau !text-foret">
+            <tr><th className="px-3 py-2 text-left font-semibold">Mois</th><th className="px-1 py-2 text-right font-semibold">Revenus</th><th className="px-1 py-2 text-right font-semibold">Dépenses</th><th className="px-1 py-2 text-right font-semibold">Épargné</th><th className="px-3 py-2 text-right font-semibold">Cumul</th></tr>
           </thead>
           <tbody>
             {y.rows.map((r) => (
@@ -93,20 +114,21 @@ function Year({ state, month, today }: ViewProps) {
                 <td className="px-3 py-2 font-semibold capitalize">{monthLabel(r.month, false)}</td>
                 <td className="px-1 py-2 text-right">{r.revenus ? formatEURShort(r.revenus) : "—"}</td>
                 <td className="px-1 py-2 text-right">{r.depenses ? formatEURShort(r.depenses) : "—"}</td>
-                <td className="px-1 py-2 text-right font-semibold text-sauge">{r.epargne ? formatEURShort(r.epargne) : "—"}</td>
-                <td className="px-3 py-2 text-right font-bold text-ardoise">{r.cumul ? formatEURShort(r.cumul) : "—"}</td>
+                <td className="px-1 py-2 text-right font-semibold text-sauge-fonce">{r.epargne ? formatEURShort(r.epargne) : "—"}</td>
+                <td className="px-3 py-2 text-right font-bold text-sauge-fonce">{r.cumul ? formatEURShort(r.cumul) : "—"}</td>
               </tr>
             ))}
-            <tr className="border-t-2 border-ligne bg-menthe/50 font-bold">
+            <tr className="border-t-2 border-ligne bg-panel font-bold">
               <td className="px-3 py-2">Année</td>
               <td className="px-1 py-2 text-right">{formatEURShort(y.totals.revenus)}</td>
               <td className="px-1 py-2 text-right">{formatEURShort(y.totals.depenses)}</td>
-              <td className="px-1 py-2 text-right text-sauge">{formatEURShort(y.totals.epargne)}</td>
-              <td className="px-3 py-2 text-right text-ardoise">{formatEURShort(y.totals.epargne)}</td>
+              <td className="px-1 py-2 text-right text-sauge-fonce">{formatEURShort(y.totals.epargne)}</td>
+              <td className="px-3 py-2" />
             </tr>
           </tbody>
         </table>
       </Card>
+      <TotalLine label="Total épargné sur l'année" value={y.totals.epargne} />
       <p className="px-1 text-[11px] leading-snug text-doux">Dépenses = charges prioritaires du mois + dépenses libres notées. Épargné = versements (coussin, projets, voyage) + cases cochées du défi.</p>
     </div>
   );
@@ -120,15 +142,17 @@ function Victories({ state, month, today, dispatch, toast }: ViewProps) {
   const done = state.victories.filter((v) => v.done).length;
   return (
     <div className="space-y-3">
-      <Card title={`Ma petite victoire de ${monthLabel(month, false)}`} subtitle="Même minuscule, elle compte.">
+      <PageHeader title="Mes victoires financières" subtitle="Chaque petit pas mérite d'être célébré" />
+      <Card title={<span className="etiquette">Ma petite victoire de {monthLabel(month, false)}</span>} subtitle="Même minuscule, elle compte.">
         <textarea className={cx(inputCls, "h-20 py-2")} value={small} onChange={(e) => setSmall(e.target.value)} onBlur={() => small !== (mb?.smallVictory ?? "") && dispatch({ type: "patch_month", month, patch: { smallVictory: small.trim() } })}
           placeholder="Ex. J'ai tenu mon budget courses 3 semaines sur 4" aria-label="Ma petite victoire du mois" />
       </Card>
 
-      <Card title={<span className="flex items-center gap-2"><Icon name="trophy" className="h-4 w-4 text-corail" /> Mes victoires financières</span>} subtitle={plural(done, "victoire célébrée", "victoires célébrées")}>
+      <Card title={<span className="etiquette">Mes victoires</span>} subtitle={plural(done, "victoire célébrée", "victoires célébrées")}>
         {state.victories.length === 0 && <Empty>Ta première victoire t&apos;attend : un abonnement résilié, un mois bouclé…</Empty>}
         {[...state.victories].sort((a, b) => Number(a.done) - Number(b.done) || (a.date < b.date ? 1 : -1)).map((v) => (
           <Row key={v.id}>
+            <span className={cx("text-[18px]", v.done ? "text-sauge" : "text-eau")}>★</span>
             <Check checked={v.done} label={v.title} onChange={() => { dispatch({ type: "upsert", collection: "victories", item: { id: v.id, done: !v.done, date: !v.done ? today : v.date } }); if (!v.done) toast(`Bravo ! « ${v.title} » : tu peux être fier·e de toi.`, "bravo"); }} />
             <div className="min-w-0 flex-1">
               <p className={cx("text-[14px] font-semibold leading-snug", v.done && "text-sauge-fonce")}>{v.title}</p>
@@ -153,6 +177,7 @@ function Rules({ state, month, today, dispatch, toast }: ViewProps) {
   const [envName, setEnvName] = useState("");
   return (
     <div className="space-y-3">
+      <PageHeader title="Règles IA" subtitle="Ce que l'agent a retenu et comment il calcule" />
       <Card title="Ce que l'IA a retenu" subtitle="Tes habitudes sont pré-réservées dès l'entrée du salaire.">
         {state.habits.length === 0 && <Empty>Dis « essence 50 € » dans la saisie rapide : je m&apos;en souviendrai.</Empty>}
         {state.habits.map((h) => (
@@ -167,7 +192,7 @@ function Rules({ state, month, today, dispatch, toast }: ViewProps) {
           </div>
         ))}
         {suggestions.map((s) => (
-          <div key={s.habitId} className="mt-2 rounded-xl bg-ardoise/10 p-3 text-[13px]">
+          <div key={s.habitId} className="mt-2 rounded-xl bg-panel p-3 text-[13px]">
             <p className="text-foret">{s.message}</p>
             <Button small className="mt-2" onClick={() => { dispatch({ type: "remember_habit", name: s.name, amount: s.suggested, date: today, source: "ia" }); toast("Habitude ajustée, budget recalculé."); }}>Ajuster à {formatEUR(s.suggested)}</Button>
           </div>
@@ -180,7 +205,7 @@ function Rules({ state, month, today, dispatch, toast }: ViewProps) {
           <Rule n={2}>Je déduis chaque <b>mensualité de crédit</b> tant que l&apos;échéancier n&apos;est pas terminé. À la dernière échéance, la somme est <b>libérée</b> automatiquement.</Rule>
           <Rule n={3}>Je mets de côté <b>Total annuel ÷ 12</b> pour tes dépenses annuelles et tes cadeaux, au centime près (le total de l&apos;année est exact).</Rule>
           <Rule n={4}>Je pré-réserve tes <b>habitudes</b> (essence, courses) : montant × nombre de fois dans le mois.</Rule>
-          <Rule n={5}><b>Reste à répartir</b> = Revenus − (Fixes + Dettes + Provisions ÷ 12 + Habitudes). Tu le répartis entre enveloppes, coussin, projets, voyage et défi.</Rule>
+          <Rule n={5}><b>Reste à répartir</b> = Revenus − (Fixes + Dettes + Annuel ÷ 12 + Cadeaux ÷ 12 + Dépenses prévues + Habitudes). Tu le répartis entre enveloppes, coussin, projets, voyage et défi.</Rule>
           <Rule n={6}>Chaque envie passe <b>7 jours en pause</b>. Si tu renonces, le montant part en épargne et devient une victoire.</Rule>
         </ol>
         <p className="mt-3 rounded-xl bg-menthe/70 px-3 py-2 text-[12px] text-doux">L&apos;IA comprend tes phrases ; tous les calculs sont faits par un moteur déterministe, testé, en centimes entiers.</p>
@@ -205,7 +230,7 @@ function Rules({ state, month, today, dispatch, toast }: ViewProps) {
 }
 
 function Rule({ n, children }: { n: number; children: ReactNode }) {
-  return <li className="flex gap-2.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-corail text-[12px] font-bold text-white">{n}</span><span>{children}</span></li>;
+  return <li className="flex gap-2.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-eau text-[12px] font-bold text-foret">{n}</span><span>{children}</span></li>;
 }
 
 /* ---------------------------------------------------------------- */
@@ -215,6 +240,7 @@ function Account(a: AccountProps) {
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <div className="space-y-3">
+      <PageHeader title="Mon compte" subtitle="Installation, rappels et données" />
       <Card title="Mon compte" subtitle={a.mode === "local" ? "Mode local : tes données restent sur cet appareil." : a.isAnonymous ? "Compte d'essai : tes données sont sauvegardées en ligne sur cet appareil." : `Connecté·e : ${a.email}`}>
         {a.mode === "supabase" && a.isAnonymous && a.onLinkEmail && (
           <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); setMsg(await a.onLinkEmail!(email.trim(), password)); }}>
@@ -222,7 +248,7 @@ function Account(a: AccountProps) {
             <input className={inputCls} type="email" required placeholder="ton@email.fr" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail" />
             <input className={inputCls} type="password" required minLength={8} placeholder="Mot de passe (8 caractères min.)" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Mot de passe" />
             <Button type="submit" className="w-full">Sauvegarder mon compte</Button>
-            {msg && <p className="text-[12px] text-ardoise">{msg}</p>}
+            {msg && <p className="text-[12px] text-sauge-fonce">{msg}</p>}
           </form>
         )}
         {a.mode === "supabase" && a.onSignOut && <Button variant="soft" className="mt-3 w-full" onClick={a.onSignOut}>Se déconnecter</Button>}
