@@ -4,10 +4,10 @@
  * Mon projet d'épargne (×4, une couleur chacun), Mon fonds d'urgence,
  * Défi des 100 cases, Avant d'acheter…
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { uid } from "@/lib/actions";
 import { daysBetween, dateLabel, evaluateWish, formatEUR } from "@/lib/finance-engine";
-import { PAGE_THEME, PROJECT_THEMES, THEMES, usePageTheme, type ThemeName } from "@/lib/themes";
+import { PAGE_THEME, usePageTheme, type ThemeName } from "@/lib/themes";
 import { MAX_SAVINGS_PROJECTS, type Cents, type Contribution, type TripKind } from "@/lib/types";
 import { AddForm, AmountInput, Button, Card, ConfirmButton, ConfirmIcon, cx, Empty, Field, Gauge, Icon, inputCls, Money, PageHeader, parseEurosInput, Quote, THead, TotalLine } from "../ui";
 import { CahierTabs, type ViewProps } from "./shared";
@@ -15,20 +15,23 @@ import { CahierTabs, type ViewProps } from "./shared";
 type Tab = "voyage" | "epargne" | "urgence" | "defi" | "envies";
 
 const PAGES: { key: Tab; label: string; theme: ThemeName }[] = [
-  { key: "voyage", label: "Mon projet voyage", theme: PAGE_THEME.voyage },
   { key: "epargne", label: "Mon projet d'épargne", theme: PAGE_THEME.epargne },
   { key: "urgence", label: "Mon fonds d'urgence", theme: PAGE_THEME.urgence },
+  { key: "voyage", label: "Voyage & week-end", theme: PAGE_THEME.voyage },
   { key: "defi", label: "Défi des 100 cases", theme: PAGE_THEME.defi },
   { key: "envies", label: "Avant d'acheter…", theme: PAGE_THEME.envies },
 ];
 
-export default function ProjectsView(props: ViewProps & { initialTab?: Tab | "projets" | "coussin" | "weekend" }) {
+export default function ProjectsView(props: ViewProps & { initialTab?: Tab | "projets" | "coussin" | "weekend"; onTabChange?: (t: Tab) => void }) {
   const init = props.initialTab === "projets" ? "epargne" : props.initialTab === "coussin" ? "urgence" : props.initialTab === "weekend" ? "voyage" : props.initialTab;
-  const [tab, setTab] = useState<Tab>(init ?? "voyage");
+  const [tab, setTabState] = useState<Tab>(init && PAGES.some((p) => p.key === init) ? init : "epargne");
+  const setTab = (t: Tab) => { setTabState(t); props.onTabChange?.(t); };
+  // L'onglet suit l'adresse (raccourcis, barre du bas, bouton Retour)
+  useEffect(() => { if (init && PAGES.some((p) => p.key === init)) setTabState(init); }, [init]);
   const [trip, setTrip] = useState<TripKind>(props.initialTab === "weekend" ? "weekend" : "voyage");
   const [slot, setSlot] = useState(0);
-  const theme: ThemeName = tab === "epargne" ? PROJECT_THEMES[slot] : tab === "voyage" && trip === "weekend" ? PAGE_THEME.weekend : PAGES.find((p) => p.key === tab)!.theme;
-  usePageTheme(theme);
+  // Toute l'épargne (projets, fonds d'urgence, voyage, défi, envies) garde la couleur de la carte « Épargne actuelle »
+  usePageTheme(PAGES.find((p) => p.key === tab)!.theme);
   const pending = props.state.wishlist.filter((w) => w.decision === "pending").length;
   return (
     <div className="space-y-4">
@@ -106,8 +109,7 @@ function TripPage({ state, report: r, today, dispatch, toast, kind, setKind }: V
       <div className="mx-auto grid max-w-[280px] grid-cols-2 gap-1 rounded-full border border-ligne bg-white p-1" role="tablist">
         {(["voyage", "weekend"] as const).map((k) => (
           <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
-            className={cx("h-9 rounded-full text-[13px] font-bold", kind === k ? "bg-sauge text-white" : "text-doux")}
-            style={kind !== k ? { color: THEMES[k === "weekend" ? PAGE_THEME.weekend : PAGE_THEME.voyage].dark } : undefined}>{k === "weekend" ? "Week-end" : "Voyage"}</button>
+            className={cx("h-9 rounded-full text-[13px] font-bold", kind === k ? "bg-sauge text-white" : "text-sauge-fonce")}>{k === "weekend" ? "Week-end" : "Voyage"}</button>
         ))}
       </div>
 
@@ -193,12 +195,10 @@ function EpargnePage({ state, report: r, today, dispatch, toast, slot, setSlot }
       <PageHeader title="Mon projet d'épargne" subtitle="Un rêve + une date + un petit montant régulier" />
       <div className="grid grid-cols-4 gap-2">
         {Array.from({ length: MAX_SAVINGS_PROJECTS }, (_, i) => {
-          const th = THEMES[PROJECT_THEMES[i]];
           const proj = state.savingsProjects[i];
           return (
             <button key={i} onClick={() => setSlot(i)} aria-pressed={slot === i}
-              className={cx("rounded-2xl border-2 px-1.5 py-2 text-center transition", slot === i ? "shadow-sm" : "opacity-80")}
-              style={{ background: th.panel, borderColor: slot === i ? th.strong : th.accent, color: th.dark }}>
+              className={cx("rounded-2xl border-2 bg-panel px-1.5 py-2 text-center text-sauge-fonce transition", slot === i ? "border-sauge shadow-sm" : "border-ligne opacity-80")}>
               <span className="titre block text-[12px] font-bold">Projet {i + 1}</span>
               <span className="block truncate text-[10.5px]">{proj ? proj.name : "à créer"}</span>
             </button>

@@ -516,6 +516,49 @@ export function computeMonth(state: BudgetState, month: MonthKey, today: ISODate
 export type MonthReport = ReturnType<typeof computeMonth>;
 
 /* ------------------------------------------------------------------ */
+/* MENU PRINCIPAL : les 6 chiffres de l'écran d'ouverture               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Les 6 cartes du menu principal, tirées de la cascade du mois (aucun calcul
+ * en double : tout vient de computeMonth, donc tout se recalcule ensemble).
+ *   Reste à vivre = Revenus − Dépenses fixes (fixes + annuel ÷ 12 + cadeaux ÷ 12 + prévus) − Mensualités des dettes
+ * Les dépenses variables se paient ensuite avec ce reste à vivre :
+ *   Encore disponible = Reste à vivre − Dépensé (journal du mois)
+ * Mois futur ou salaire pas encore saisi : prévision avec le dernier salaire connu.
+ */
+export function mainMenu(r: MonthReport) {
+  const fc = r.forecast;
+  const revenus = fc.isForecast ? fc.income : r.income;
+  const resteAVivre = fc.isForecast ? fc.resteAVivre : r.resteAVivre;
+  return {
+    month: r.month,
+    isForecast: fc.isForecast,
+    revenus,
+    depensesFixes: { total: r.photo.depensesFixes, fixes: r.fixed, annuel: r.provisions, cadeaux: r.gifts, prevues: r.planned },
+    depensesVariables: {
+      prevu: r.photo.depensesVariables,
+      habitudes: r.habits,
+      enveloppes: sum(r.envelopes.map((e) => e.budget)),
+      depense: r.variableSpent,
+      reste: r.photo.depensesVariables - r.variableSpent,
+    },
+    epargne: {
+      total: r.savingsTotal,
+      urgence: r.emergency.saved,
+      projets: sum(r.projects.map((p) => p.saved)),
+      voyages: sum(r.travels.map((t) => t.saved)),
+      defi: r.challenge.saved,
+    },
+    dettes: { restant: r.debtsRemaining, mensualites: r.debts, enCours: r.debtLines.filter((d) => d.active).length },
+    resteAVivre,
+    encoreDisponible: resteAVivre - r.variableSpent,
+  };
+}
+
+export type MainMenu = ReturnType<typeof mainMenu>;
+
+/* ------------------------------------------------------------------ */
 /* Calendrier financier & solde prévisionnel jour par jour              */
 /* ------------------------------------------------------------------ */
 

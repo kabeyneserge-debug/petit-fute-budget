@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyActions, createEmptyState, uid } from "@/lib/actions";
 import {
   computeCalendar, computeMonth, computeYear, debtStatus, emergencyReport, evaluateWish,
-  habitOccurrences, projectReport, splitEvenly, sum, travelReport,
+  habitOccurrences, mainMenu, projectReport, splitEvenly, sum, travelReport,
 } from "@/lib/finance-engine";
 import { toolCallsToActions, describeActions } from "@/lib/agent-tools";
 import { parseFrench } from "@/lib/local-parser";
@@ -304,5 +304,59 @@ describe("Cahier Budget Serein (v2)", () => {
     const lines = monthSavingsLines(s, M);
     expect(lines.find((l) => l.label === "Fonds d'urgence")).toBeTruthy();
     expect(lines.some((l) => l.label.startsWith("Voyage"))).toBe(true);
+  });
+});
+
+describe("Menu principal (écran d'ouverture)", () => {
+  /** Les chiffres de la maquette : 1 500 € de revenus, 357,99 € de fixes, 314 €/mois de crédit, 200 € d'épargne */
+  function menuState(): BudgetState {
+    let s = createEmptyState();
+    s = applyActions(s, [
+      { type: "record_income", month: M, label: "Salaire", amount: 150000 },
+      { type: "upsert", collection: "fixedExpenses", item: { id: "loyer", name: "Loyer", amount: 30000, dayOfMonth: 5, isSubscription: false, keep: true } },
+      { type: "upsert", collection: "annualProvisions", item: { id: "assur", name: "Assurance", annualAmount: 36000, dueMonth: 3 } },
+      { type: "upsert", collection: "giftBudgets", item: { id: "noel", occasion: "Noël", person: "Famille", date: "2026-12-24", planned: 33588, spent: 0 } },
+      { type: "upsert", collection: "debts", item: { id: "auto", name: "Crédit auto", initialTotal: 1130400, monthlyPayment: 31400, remainingDue: 314000, monthsPaid: 26, totalMonths: 36, referenceMonth: M, dayOfMonth: 10 } },
+      { type: "contribute", target: "emergency", amount: 20000, date: TODAY },
+    ]);
+    return s;
+  }
+
+  it("reproduit la maquette : 1 500 − 357,99 − 314 = 828,01 € de reste à vivre", () => {
+    const m = mainMenu(computeMonth(menuState(), M, TODAY));
+    expect(m.revenus).toBe(150000);
+    expect(m.depensesFixes.total).toBe(35799); // 300 + 360 ÷ 12 + 335,88 ÷ 12
+    expect(m.depensesFixes).toMatchObject({ fixes: 30000, annuel: 3000, cadeaux: 2799, prevues: 0 });
+    expect(m.depensesVariables).toMatchObject({ prevu: 0, depense: 0 });
+    expect(m.epargne.total).toBe(20000);
+    expect(m.dettes.mensualites).toBe(31400);
+    expect(m.resteAVivre).toBe(82801);
+  });
+
+  it("chaque saisie recalcule le menu : salaire, fixe, crédit, dépense, facture prévue", () => {
+    const base = menuState();
+    const before = mainMenu(computeMonth(base, M, TODAY));
+    const s = applyActions(base, [
+      { type: "record_income", month: M, label: "Prime", amount: 10000, mode: "add" },
+      { type: "upsert", collection: "fixedExpenses", item: { id: "box", name: "Box", amount: 3000, dayOfMonth: 12, isSubscription: true, keep: true } },
+      { type: "upsert", collection: "plannedExpenses", item: { id: "edf", month: M, label: "Facture EDF", amount: 12000, dayOfMonth: 20, kind: "facture", done: false } },
+      { type: "upsert", collection: "expenses", item: { id: "c1", date: TODAY, description: "Courses", category: "Courses", amount: 4550 } },
+      { type: "remember_habit", name: "Essence", amount: 6000, frequency: "monthly", date: TODAY, source: "user" },
+    ]);
+    const m = mainMenu(computeMonth(s, M, TODAY));
+    expect(m.revenus).toBe(before.revenus + 10000);
+    expect(m.depensesFixes.total).toBe(before.depensesFixes.total + 3000 + 12000);
+    expect(m.depensesVariables.depense).toBe(4550);
+    expect(m.depensesVariables.habitudes).toBe(6000);
+    expect(m.resteAVivre).toBe(m.revenus - m.depensesFixes.total - m.dettes.mensualites);
+    expect(m.encoreDisponible).toBe(m.resteAVivre - 4550);
+  });
+
+  it("mois prochain : prévision avec le dernier salaire, charges fixes déjà visibles", () => {
+    const m = mainMenu(computeMonth(menuState(), "2027-01", TODAY));
+    expect(m.isForecast).toBe(true);
+    expect(m.revenus).toBe(150000);
+    expect(m.depensesFixes.fixes).toBe(30000);
+    expect(m.resteAVivre).toBe(150000 - m.depensesFixes.total - m.dettes.mensualites);
   });
 });

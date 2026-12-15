@@ -51,7 +51,7 @@ petit-fute-budget/
 │       ├── notify.ts               Notifications bienveillantes
 │       ├── demo-data.ts            Budget d'exemple réaliste
 │       └── types.ts                Modèle de données
-├── tests/finance-engine.test.ts    20 tests (exemples chiffrés de la spec)
+├── tests/finance-engine.test.ts    33 tests (exemples chiffrés de la spec)
 └── scripts/build-demo.mjs          Démo autonome en un seul fichier HTML (sans serveur)
 ```
 
@@ -65,7 +65,7 @@ Prérequis : **Node.js 20+**.
 npm install
 cp .env.example .env.local     # tu peux d'abord laisser les valeurs vides
 npm run dev                    # http://localhost:3000
-npm test                       # 20 tests du moteur de calcul
+npm test                       # 33 tests du moteur de calcul
 ```
 
 Sans variables Supabase, l'app tourne en **mode local** (données dans le navigateur) : parfait pour tester.
@@ -199,7 +199,7 @@ Même interface, même moteur, parseur local à la place de l'IA, budget d'exemp
 ## Qualité & vérifications effectuées
 
 - PWA vérifiée dans Chrome (export GitHub Pages servi sous `/petit-fute-budget/`) : manifeste sans erreur, service worker actif, aucun critère d'installabilité manquant.
-- `npm test` : 30 tests du moteur (cascade, ÷ 12 exact, échéanciers, habitudes, fonds d'urgence, projets, voyage, 100 cases, pause 7 jours, calendrier, bilan, parseur).
+- `npm test` : 33 tests du moteur (menu principal, cascade, ÷ 12 exact, échéanciers, habitudes, fonds d'urgence, projets, voyage, 100 cases, pause 7 jours, calendrier, bilan, parseur).
 - `next build` : compilation TypeScript stricte sans erreur.
 - `schema.sql` exécuté sur PostgreSQL 16 (schéma `auth` simulé) : isolation RLS entre utilisateurs vérifiée, rôle `anon` refusé, limite de 4 projets, suppression de compte en cascade, et insertion/upsert de toutes les lignes générées par l'app.
 

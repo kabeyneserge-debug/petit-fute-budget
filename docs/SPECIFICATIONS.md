@@ -280,3 +280,54 @@ Inchangé et toujours déterministe : toute saisie (salaire, dépense fixe, dett
    git push origin main              # publication automatique (≈ 2 min)
    ```
 4. **Téléphones** : le service worker passe en `pfb-v3` ; les pages sont chargées « réseau d'abord », donc l'app installée affiche la nouvelle version à sa prochaine ouverture, sans réinstallation.
+
+## 10. Mise à jour v2.1 : menu principal & une couleur par carte
+
+### Écran d'ouverture
+À chaque lancement (icône, QR code, lien), l'application s'ouvre sur le **menu principal** : 6 cartes pastel en grille 2 colonnes × 3 lignes sur un fond crème `#F7F2E7`. Les cartes ont des coins arrondis (22 px), une bordure nette de 2,5 px et une arête 3D. Le sélecteur de mois au-dessus permet de voir le mois prochain à l'avance, en prévision. Sous la grille, on trouve les messages du mois et « Mon cahier », avec des liens vers les autres pages : point de départ, 4 objectifs, suivi du mois n°, calendrier, avant d'acheter, défi, bilan, victoires.
+
+| Carte | Fond | Bordure | Bouton | Libellé | Montant | Page ouverte |
+|---|---|---|---|---|---|---|
+| Revenus du mois | `#D9F2DE` | `#9ED8AC` | `#358448` | `#23572F` | `#16361D` | Mes revenus (salaire, primes, jour de paie, revenus de l'année) |
+| Dépenses fixes | `#D8ECFA` | `#9AC9F2` | `#3479B4` | `#1E4F79` | `#13314C` | Fixes & abonnements · Annuelles ÷ 12 · Cadeaux & fêtes ÷ 12 · Factures & achats prévus |
+| Dépenses variables | `#FAF2C8` | `#E8D67A` | `#847526` | `#5B5017` | `#3B340F` | Suivi des dépenses · Courses & habitudes · Mes enveloppes |
+| Épargne actuelle | `#FDE4CE` | `#F3BD8E` | `#A46630` | `#6C411B` | `#432811` | Mon projet d'épargne · Fonds d'urgence · Voyage & week-end · Défi des 100 cases · Avant d'acheter… |
+| Dettes à rembourser | `#E6DDFB` | `#BEB0EC` | `#7C62D1` | `#4B2CB1` | `#2D1A69` | Mes dettes & remboursements |
+| Reste à vivre | `#FADCE8` | `#EC9EC0` | `#C8427D` | `#86214D` | `#51142E` | Synthèse (cascade) · Répartir · Calendrier |
+
+Les fonds et bordures sont exactement ceux de la maquette. Les tons bouton, libellé et montant sont dérivés de la bordure en gardant sa teinte : texte blanc sur bouton ≥ 4,6:1, libellé sur pastel ≥ 7:1, montant sur pastel ≥ 11:1.
+
+### Règle « mêmes couleurs partout »
+- La page ouverte commence par un **bandeau qui reprend la carte** : même fond, même bordure, même arête. Il contient le bouton « ← Menu », le montant, la ligne d'explication et le détail du calcul en pastilles.
+- Le **verrou de couleur** (`ThemeLock`, `src/lib/themes.ts`) recolore tout ce que contient la page : fond, cartes internes, en-têtes de tableau, onglets, pastilles, bordures, boutons, jauges.
+- Les **onglets liés** prennent la même couleur que la carte. « Calendrier » dans la barre du bas ouvre l'univers rose. « Projets & Défis » ouvre l'univers pêche.
+- Les pages hors des 6 catégories gardent leur couleur du cahier : objectifs, Mois n° 1 à 12, bilan, victoires, notes, règles IA, compte.
+
+### Calculs (inchangés, tout part de la cascade)
+`mainMenu(computeMonth(…))` dans `finance-engine.ts` :
+- Dépenses fixes = fixes + annuel ÷ 12 + cadeaux ÷ 12 (+ factures et achats prévus du mois)
+- **Reste à vivre = Revenus − Dépenses fixes − Mensualités des dettes**. Exemple de la maquette : 1 500,00 − 357,99 − 314,00 = **828,01 €** (vérifié par un test).
+- Dépenses variables = habitudes pré-réservées + enveloppes ; « dépensé » = journal du mois
+- Encore disponible = Reste à vivre − dépensé (affiché sur la carte rose dès la première dépense)
+- Épargne actuelle = fonds d'urgence + projets + voyages + défi des 100 cases
+- Mois futur ou salaire pas encore saisi : prévision avec le dernier salaire connu
+
+Toute saisie met à jour les 6 cartes et les pages, quelle qu'en soit la source : formulaire, bouton + ou IA (33 tests).
+
+### Navigation
+- La route est stockée dans l'adresse : `#fixes/annuelles`, `#reste/calendrier`… (`src/lib/routes.ts`).
+- Ouvrir une carte ajoute une entrée d'historique. Le bouton **Retour** du téléphone ramène donc au menu, puis ferme l'app. Changer d'onglet ne crée pas d'entrée.
+- Les raccourcis de l'icône (`?view=calendrier`, `?action=envie`, `?action=saisie`) ouvrent leur page par-dessus le menu.
+
+### Fichiers modifiés
+- Nouveaux : `src/lib/routes.ts`, `src/components/views/MainMenu.tsx`, `src/components/views/UniversePage.tsx`
+- Modifiés : `src/lib/themes.ts` (6 univers + crème + verrou), `src/app/globals.css` (variables `[data-pf=…]`, `.carte-menu`), `src/components/PetitFuteBudgetApp.tsx` (routage, barre du bas), `HomeView.tsx` (Mon point de départ / Synthèse), `ProjectsView.tsx`, `ReviewView.tsx`, `shared.tsx`, `finance-engine.ts` (`mainMenu`), `public/manifest.json` (couleurs crème, captures), `public/sw.js` (`pfb-v4`)
+
+### Appliquer la mise à jour
+Aucune migration de données : le schéma et les sauvegardes sont inchangés.
+```bash
+npm test && npm run build:pages   # 33 tests + build statique
+git add -A && git commit -m "v2.1 Menu principal"
+git push origin main              # GitHub Actions publie sur gh-pages (≈ 2 min)
+```
+Sur les téléphones, le service worker passe en `pfb-v4`. L'app installée s'ouvre sur le menu dès sa prochaine ouverture, sans réinstallation.

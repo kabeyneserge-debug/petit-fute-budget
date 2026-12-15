@@ -17,7 +17,8 @@ import { Del, ExpenseTracker, PlannedCard, RevenusCard } from "./BudgetPanels";
 import { MonthSwitcher, type ViewProps } from "./shared";
 
 const MONTH_NAMES = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const shortMonth = (m: string) => { const n = MONTH_NAMES[Number(m.slice(5)) - 1]; return `${n.length > 4 ? `${n.slice(0, 4)}.` : n} ${m.slice(2, 4)}`; };
+const SHORT_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const shortMonth = (m: string) => `${SHORT_MONTHS[Number(m.slice(5)) - 1]} ${m.slice(2, 4)}`;
 
 /* ================================================================== */
 /* Comment utiliser ce cahier & Mes 4 objectifs                         */

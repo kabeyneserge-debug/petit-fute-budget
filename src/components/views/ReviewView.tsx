@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { uid } from "@/lib/actions";
 import { computeYear, dateLabel, formatEUR, formatEURShort, habitSuggestions, monthLabel, monthNumber, plural } from "@/lib/finance-engine";
 const SHORT = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
@@ -36,8 +36,10 @@ export interface AccountProps {
   onEnableNotifications: () => void;
 }
 
-export default function ReviewView(props: ViewProps & { account: AccountProps }) {
-  const [tab, setTab] = useState<Tab>("suivi");
+export default function ReviewView(props: ViewProps & { account: AccountProps; initialTab?: string; onTabChange?: (t: Tab) => void }) {
+  const [tab, setTabState] = useState<Tab>(PAGES.some((p) => p.key === props.initialTab) ? (props.initialTab as Tab) : "suivi");
+  const setTab = (t: Tab) => { setTabState(t); props.onTabChange?.(t); };
+  useEffect(() => { setTabState(PAGES.some((p) => p.key === props.initialTab) ? (props.initialTab as Tab) : "suivi"); }, [props.initialTab]);
   const monthTheme = MONTH_THEMES[monthNumber(props.state, props.month) - 1];
   usePageTheme(tab === "suivi" ? monthTheme : PAGES.find((p) => p.key === tab)!.theme);
   return (

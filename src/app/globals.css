@@ -2,12 +2,12 @@
 
 /* Palette Petit Futé Budget — fraîche, lumineuse, apaisante */
 @theme {
-  --color-menthe: #FFFAE8;      /* fond de la page (change avec la page ouverte) */
-  --color-panel: #F6F0CC;       /* panneaux teintés */
-  --color-ligne: #F0D27E;       /* filets et bordures (accent pastel du cahier) */
-  --color-sauge: #8E7121;       /* boutons, jauges, validation */
-  --color-sauge-fonce: #6F581A; /* libellés et chiffres colorés */
-  --color-eau: #F0D27E;         /* barres, cases cochées, en-têtes de tableau */
+  --color-menthe: #F7F2E7;      /* fond de la page (change avec la page ouverte) */
+  --color-panel: #EFE6D2;       /* panneaux teintés (pastel de la carte) */
+  --color-ligne: #E0D0AE;       /* filets et bordures (bordure de la carte) */
+  --color-sauge: #8D704A;       /* boutons, jauges, validation */
+  --color-sauge-fonce: #5A4830; /* libellés et chiffres colorés */
+  --color-eau: #E0D0AE;         /* barres, cases cochées, en-têtes de tableau */
   --color-corail: #E07A5F;      /* accent chaleureux : badges, alertes douces, victoires */
   --color-ardoise: #5C7AEA;     /* projections & graphiques */
   --color-foret: #4A3F55;       /* encre du cahier : texte principal */
@@ -17,6 +17,15 @@
 }
 
 html, body { background: var(--color-menthe); color: var(--color-foret); }
+
+/* Menu principal : 6 univers aux couleurs exactes de la maquette (fond pastel / bordure), + crème du menu */
+[data-pf="revenus"] { --color-menthe: #ECF8EB; --color-panel: #D9F2DE; --color-ligne: #9ED8AC; --color-eau: #9ED8AC; --color-sauge: #358448; --color-sauge-fonce: #23572F; }
+[data-pf="fixes"] { --color-menthe: #ECF4F9; --color-panel: #D8ECFA; --color-ligne: #9AC9F2; --color-eau: #9AC9F2; --color-sauge: #3479B4; --color-sauge-fonce: #1E4F79; }
+[data-pf="variables"] { --color-menthe: #FCF8E0; --color-panel: #FAF2C8; --color-ligne: #E8D67A; --color-eau: #E8D67A; --color-sauge: #847526; --color-sauge-fonce: #5B5017; }
+[data-pf="epargne"] { --color-menthe: #FEF0E3; --color-panel: #FDE4CE; --color-ligne: #F3BD8E; --color-eau: #F3BD8E; --color-sauge: #A46630; --color-sauge-fonce: #6C411B; }
+[data-pf="dettes"] { --color-menthe: #F2EDFA; --color-panel: #E6DDFB; --color-ligne: #BEB0EC; --color-eau: #BEB0EC; --color-sauge: #7C62D1; --color-sauge-fonce: #4B2CB1; }
+[data-pf="reste"] { --color-menthe: #FCECF0; --color-panel: #FADCE8; --color-ligne: #EC9EC0; --color-eau: #EC9EC0; --color-sauge: #C8427D; --color-sauge-fonce: #86214D; }
+[data-pf="creme"] { --color-menthe: #F7F2E7; --color-panel: #EFE6D2; --color-ligne: #E0D0AE; --color-eau: #E0D0AE; --color-sauge: #8D704A; --color-sauge-fonce: #5A4830; }
 
 /* Palette du Cahier Budget Serein : une couleur chaude par page (relevée sur le PDF) */
 [data-pf="jaune"] { --color-menthe: #FFFAE8; --color-panel: #F6F0CC; --color-ligne: #F0D27E; --color-eau: #F0D27E; --color-sauge: #8E7121; --color-sauge-fonce: #6F581A; }
@@ -55,3 +64,9 @@ input, select, textarea { font-size: 16px; } /* évite le zoom automatique sur i
 /* Titres et libellés façon cahier (Poppins) */
 h1, h2, h3, .titre { font-family: var(--font-titre); }
 .etiquette { font-family: var(--font-titre); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-sauge-fonce); }
+
+/* Cartes du menu principal : coins très arrondis, bordure nette, arête 3D */
+.carte-menu { container-type: inline-size; border-width: 2.5px; border-style: solid; border-radius: 22px; transition: transform .12s ease, box-shadow .12s ease; }
+.carte-menu:active { transform: translateY(3px); }
+.carte-menu:focus-visible { outline: 3px solid var(--color-foret); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .carte-menu { transition: none; } .carte-menu:active { transform: none; } }

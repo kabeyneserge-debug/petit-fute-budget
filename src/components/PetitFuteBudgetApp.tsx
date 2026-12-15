@@ -2,10 +2,12 @@
 /**
  * Petit Futé Budget — Ton assistant budget & achats
  * Application complète : authentification publique (Supabase + test immédiat),
- * chargement / sauvegarde automatique, agent IA de saisie rapide et 5 vues :
- * Accueil · Calendrier · + (saisie IA) · Projets & Défis · Bilan & Règles IA.
+ * chargement / sauvegarde automatique, agent IA de saisie rapide.
+ * Écran d'ouverture : le menu principal (6 cartes pastel). Chaque carte ouvre
+ * sa page dans la même couleur. Barre du bas : Accueil · Calendrier ·
+ * + (saisie IA) · Projets & Défis · Bilan & Règles IA.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { applyActions, createEmptyState, type BudgetAction } from "@/lib/actions";
 import { runAgent, type AgentResult } from "@/lib/agent-client";
@@ -16,18 +18,19 @@ import { LocalRepository, SupabaseRepository, type BudgetRepository } from "@/li
 import { getSupabase } from "@/lib/supabase";
 import { withBase } from "@/lib/base-path";
 import { agentEndpoint } from "@/lib/agent-client";
-import { THEMES, usePageTheme } from "@/lib/themes";
+import { isUniverse, MENU, routeFromQuery, routeHash, routeTab, sameRoute, type Route } from "@/lib/routes";
+import { PAGE_THEME, THEMES, usePageTheme, type Theme } from "@/lib/themes";
 import type { BudgetState } from "@/lib/types";
 import InstallBanner from "./InstallBanner";
 import InstallGuide from "./InstallGuide";
 import QuickEntrySheet from "./QuickEntrySheet";
 import { Button, cx, Field, Icon, inputCls, parseEurosInput, Sheet } from "./ui";
-import CalendarView from "./views/CalendarView";
-import HomeView from "./views/HomeView";
-import ProjectsView from "./views/ProjectsView";
+import { ObjectifsPage } from "./views/CahierPages";
+import { DepartPage } from "./views/HomeView";
+import MainMenu from "./views/MainMenu";
 import ReviewView from "./views/ReviewView";
+import UniversePage, { defaultTab } from "./views/UniversePage";
 
-type View = "accueil" | "calendrier" | "projets" | "bilan";
 type SaveStatus = "idle" | "saving" | "saved" | "error" | "local";
 
 export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean }) {
@@ -44,8 +47,71 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
   const lastSynced = useRef<BudgetState | null>(null);
   const undoState = useRef<BudgetState | null>(null);
 
-  const [view, setView] = useState<View>("accueil");
-  const [projectsTab, setProjectsTab] = useState<"projets" | "envies" | undefined>(undefined);
+  /* ---------- Navigation : le menu principal d'abord, toujours ---------- */
+  const [route, setRoute] = useState<Route>(MENU);
+  const routeRef = useRef<Route>(MENU);
+  const useHistory = !demo; // la démo intégrée (iframe) navigue sans toucher à l'historique
+
+  const writeHistory = useCallback((r: Route, mode: "push" | "replace") => {
+    if (!useHistory) return;
+    try {
+      const url = window.location.pathname + window.location.search + routeHash(r);
+      const prev = (window.history.state ?? {}) as { fromMenu?: boolean };
+      // On garde l'état interne de Next.js (sinon le bouton Retour rechargerait la page).
+      // fromMenu : cette entrée est posée sur le menu → « ← Menu » peut simplement revenir en arrière.
+      const st = { ...prev, pf: r, fromMenu: r.view !== "menu" && (mode === "push" || Boolean(prev.fromMenu)) };
+      if (mode === "push") window.history.pushState(st, "", url);
+      else window.history.replaceState(st, "", url);
+    } catch { /* navigation sans historique */ }
+  }, [useHistory]);
+
+  /** Ouvre une page. Depuis le menu : nouvelle entrée (le bouton Retour ramène au menu).
+   *  Ailleurs : remplace l'entrée, pour que Retour ramène toujours au menu. */
+  const open = useCallback((r: Route) => {
+    const from = routeRef.current;
+    if (sameRoute(from, r)) return;
+    if (r.view === "menu") { goMenuRef.current(); return; }
+    const target: Route = isUniverse(r.view) && !routeTab(r) ? { view: r.view, tab: defaultTab(r.view) } : r;
+    writeHistory(target, from.view === "menu" ? "push" : "replace");
+    routeRef.current = target;
+    setRoute(target);
+    window.scrollTo({ top: 0 });
+  }, [writeHistory]);
+
+  /** Change d'onglet dans la page ouverte (l'adresse suit, sans empiler l'historique) */
+  const setTab = useCallback((tab: string) => {
+    const from = routeRef.current;
+    if (from.view === "menu" || from.view === "depart" || from.view === "objectifs") return;
+    const target = { ...from, tab } as Route;
+    writeHistory(target, "replace");
+    routeRef.current = target;
+    setRoute(target);
+  }, [writeHistory]);
+
+  const goMenu = useCallback(() => {
+    if (routeRef.current.view === "menu") { window.scrollTo({ top: 0 }); return; }
+    const st = useHistory ? (window.history.state as { pf?: Route; fromMenu?: boolean } | null) : null;
+    if (st?.pf && st.pf.view !== "menu" && st.fromMenu) { window.history.back(); return; } // popstate fera le reste
+    writeHistory(MENU, "replace");
+    routeRef.current = MENU;
+    setRoute(MENU);
+    window.scrollTo({ top: 0 });
+  }, [useHistory, writeHistory]);
+  const goMenuRef = useRef(goMenu);
+  goMenuRef.current = goMenu;
+
+  // Bouton Retour du téléphone / du navigateur
+  useEffect(() => {
+    if (!useHistory) return;
+    const onPop = (e: PopStateEvent) => {
+      const r = (e.state as { pf?: Route } | null)?.pf ?? MENU;
+      routeRef.current = r;
+      setRoute(r);
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [useHistory]);
   const [month, setMonth] = useState("");
   const [quickOpen, setQuickOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
@@ -60,11 +126,26 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
     setNotif(notificationStatus());
     setMounted(true);
     const q = new URLSearchParams(window.location.search);
-    const v = q.get("view");
-    if (v === "calendrier" || v === "projets" || v === "bilan") setView(v);
+    // À chaque ouverture : le menu principal. Un raccourci de l'icône ouvre sa page par-dessus le menu.
+    // Le raccourci est consommé (retiré de l'adresse) pour ne pas se rejouer au retour.
+    const clean = new URLSearchParams(q);
+    ["view", "action"].forEach((k) => clean.delete(k));
+    const base = window.location.pathname + (clean.toString() ? `?${clean}` : "");
+    const keep = () => (window.history.state ?? {}) as Record<string, unknown>;
+    if (!demo) {
+      try { window.history.replaceState({ ...keep(), pf: MENU, fromMenu: false }, "", base); } catch { /* */ }
+    }
+    const shortcut = routeFromQuery(q);
+    if (shortcut) {
+      const target: Route = isUniverse(shortcut.view) && !routeTab(shortcut) ? { view: shortcut.view, tab: defaultTab(shortcut.view) } : shortcut;
+      if (!demo) {
+        try { window.history.pushState({ ...keep(), pf: target, fromMenu: true }, "", base + routeHash(target)); } catch { /* */ }
+      }
+      routeRef.current = target;
+      setRoute(target);
+    }
     if (q.get("action") === "saisie") setQuickOpen(true);
     if (q.get("action") === "installer") setInstallOpen(true);
-    if (q.get("action") === "envie") { setView("projets"); setProjectsTab("envies"); }
     if (!demo && "serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register(withBase("/sw.js"), { scope: withBase("/") }).catch(() => {});
   }, [demo]);
 
@@ -174,6 +255,8 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
   const viewProps = { state, report, month, setMonth, today, dispatch, toast };
   const isAnonymous = Boolean(session?.user.is_anonymous);
+  const navActive = route.view === "reste" && routeTab(route) === "calendrier" ? "calendrier"
+    : route.view === "epargne" ? "projets" : route.view === "bilan" ? "bilan" : "accueil";
 
   return (
     <div className="mx-auto min-h-dvh max-w-[480px] bg-menthe">
@@ -189,12 +272,19 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
       </header>
 
       <main className="px-4 pb-32 pt-1">
-        {view === "accueil" && !demo && <InstallBanner onOpen={() => setInstallOpen(true)} />}
-        {view === "accueil" && <HomeView {...viewProps} />}
-        {view === "calendrier" && <CalendarView {...viewProps} />}
-        {view === "projets" && <ProjectsView key={projectsTab} {...viewProps} initialTab={projectsTab} />}
-        {view === "bilan" && (
-          <ReviewView {...viewProps} account={{
+        {route.view === "menu" && (
+          <MainMenu {...viewProps} open={open} footer={!demo ? <InstallBanner onOpen={() => setInstallOpen(true)} /> : undefined} />
+        )}
+        {isUniverse(route.view) && (
+          <UniversePage key={route.view} {...viewProps} universe={route.view} tab={routeTab(route)} onTab={setTab} onBack={goMenu} open={open} />
+        )}
+        {(route.view === "depart" || route.view === "objectifs") && (
+          <CahierPage theme={route.view === "depart" ? PAGE_THEME.depart : PAGE_THEME.objectifs} onBack={goMenu}>
+            {route.view === "depart" ? <DepartPage {...viewProps} open={open} /> : <ObjectifsPage {...viewProps} />}
+          </CahierPage>
+        )}
+        {route.view === "bilan" && (
+          <ReviewView {...viewProps} initialTab={routeTab(route)} onTabChange={setTab} account={{
             mode: supabase ? "supabase" : "local",
             demo,
             onOpenInstall: () => setInstallOpen(true),
@@ -235,8 +325,8 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-ligne bg-white/95 backdrop-blur" aria-label="Navigation principale">
         <div className="grid h-16 grid-cols-5 items-center">
-          <NavItem icon="home" label="Accueil" color={THEMES.jaune} active={view === "accueil"} onClick={() => setView("accueil")} />
-          <NavItem icon="calendar" label="Calendrier" color={THEMES.bleu} active={view === "calendrier"} onClick={() => setView("calendrier")} />
+          <NavItem icon="home" label="Accueil" color={THEMES.creme} active={navActive === "accueil"} onClick={goMenu} />
+          <NavItem icon="calendar" label="Calendrier" color={THEMES.reste} active={navActive === "calendrier"} onClick={() => open({ view: "reste", tab: "calendrier" })} />
           <div className="flex justify-center">
             <button onClick={() => setQuickOpen(true)} aria-label="Saisie rapide IA"
               className="-mt-7 grid h-16 w-16 place-items-center rounded-full text-white shadow-[0_8px_22px_rgba(122,90,200,0.38)] ring-4 ring-white transition active:scale-95"
@@ -244,8 +334,8 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
               <Icon name="plus" className="h-8 w-8" strokeWidth={2.4} />
             </button>
           </div>
-          <NavItem icon="target" label="Projets & Défis" color={THEMES.lavande} active={view === "projets"} onClick={() => { setProjectsTab(undefined); setView("projets"); }} />
-          <NavItem icon="chart" label="Bilan & Règles IA" color={THEMES.rose} active={view === "bilan"} onClick={() => setView("bilan")} />
+          <NavItem icon="target" label="Projets & Défis" color={THEMES.epargne} active={navActive === "projets"} onClick={() => open({ view: "epargne" })} />
+          <NavItem icon="chart" label="Bilan & Règles IA" color={THEMES.pervenche} active={navActive === "bilan"} onClick={() => open({ view: "bilan" })} />
         </div>
       </nav>
 
@@ -261,7 +351,20 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
 /* ================================================================== */
 
-function NavItem({ icon, label, active, onClick, color }: { icon: string; label: string; active: boolean; onClick: () => void; color: { strong: string; panel: string; accent: string } }) {
+/** Pages du cahier hors des 6 cartes (point de départ, objectifs) : leur couleur + retour au menu */
+function CahierPage({ theme, onBack, children }: { theme: keyof typeof THEMES; onBack: () => void; children: ReactNode }) {
+  usePageTheme(theme);
+  return (
+    <div className="space-y-3">
+      <button onClick={onBack} className="inline-flex h-9 items-center gap-1 rounded-full border border-ligne bg-white pl-2 pr-3.5 text-[13px] font-bold text-sauge-fonce active:scale-95">
+        <Icon name="left" className="h-4 w-4" strokeWidth={2.4} /> Menu
+      </button>
+      {children}
+    </div>
+  );
+}
+
+function NavItem({ icon, label, active, onClick, color }: { icon: string; label: string; active: boolean; onClick: () => void; color: Theme }) {
   return (
     <button onClick={onClick} aria-current={active ? "page" : undefined}
       className={cx("flex h-full flex-col items-center justify-center gap-0.5 px-0.5", active ? "font-bold" : "text-doux")}
@@ -304,7 +407,7 @@ function SaveChip({ status, demo }: { status: SaveStatus; demo: boolean }) {
 }
 
 function Splash({ message, onRetry }: { message?: string; onRetry?: () => void }) {
-  usePageTheme("lavande");
+  usePageTheme("creme");
   return (
     <div className="grid min-h-dvh place-items-center bg-menthe px-8 text-center">
       <div>

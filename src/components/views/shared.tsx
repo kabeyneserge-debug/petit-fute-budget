@@ -2,7 +2,7 @@
 import type { BudgetAction } from "@/lib/actions";
 import type { MonthReport } from "@/lib/finance-engine";
 import { addMonths, monthLabel } from "@/lib/finance-engine";
-import { THEMES, type ThemeName } from "@/lib/themes";
+import { THEMES, useThemeLock, type ThemeName } from "@/lib/themes";
 import type { BudgetState, ISODate, MonthKey } from "@/lib/types";
 import { cx, Icon } from "../ui";
 
@@ -31,10 +31,11 @@ export function MonthSwitcher({ month, setMonth, today, label }: { month: MonthK
 
 /** Sommaire des pages du cahier : une pastille par page, chacune dans sa couleur */
 export function CahierTabs<T extends string>({ value, onChange, pages }: { value: T; onChange: (v: T) => void; pages: { key: T; label: string; theme: ThemeName }[] }) {
+  const lock = useThemeLock(); // dans un univers du menu : toutes les pastilles prennent la couleur de la carte
   return (
     <nav aria-label="Pages du cahier" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
       {pages.map((p) => {
-        const t = THEMES[p.theme];
+        const t = THEMES[lock ?? p.theme];
         const active = p.key === value;
         return (
           <button key={p.key} onClick={() => onChange(p.key)} aria-current={active ? "page" : undefined}

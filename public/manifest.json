@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#EEF7F2",
-  "theme_color": "#3B8C6E",
+  "background_color": "#F7F2E7",
+  "theme_color": "#F7F2E7",
   "lang": "fr-FR",
   "dir": "ltr",
   "categories": [
@@ -77,7 +77,7 @@
       "sizes": "824x1784",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Ma photo de situation : le budget calculé en cascade"
+      "label": "Le menu principal : 6 cartes, tout se calcule tout seul"
     },
     {
       "src": "screenshots/saisie-ia.png",

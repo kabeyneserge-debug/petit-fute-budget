@@ -27,6 +27,9 @@ const js = await build({
     "process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY": '""',
     "process.env.NEXT_PUBLIC_APP_URL": '""',
     "process.env.NEXT_PUBLIC_PFB_DEMO": '"1"',
+    "process.env.NEXT_PUBLIC_BASE_PATH": '""',
+    "process.env.NEXT_PUBLIC_STATIC_EXPORT": '"1"',
+    "process.env.NEXT_PUBLIC_AGENT_URL": '""',
   },
   logLevel: "warning",
 });

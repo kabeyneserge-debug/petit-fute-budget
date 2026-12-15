@@ -1,17 +1,59 @@
 "use client";
+/**
+ * Pages « Mon point de départ » (cahier p.2) et « Synthèse du reste à vivre »
+ * (univers rose du menu principal : la cascade du mois et l'aperçu du mois prochain).
+ */
 import { useMemo, useState } from "react";
 import { addMonths, computeMonth, dateLabel, dateInMonth, formatEUR, monthLabel } from "@/lib/finance-engine";
+import type { Route } from "@/lib/routes";
 import { Badge, Card, cx, Icon, inputCls, Money, PageHeader, Quote } from "../ui";
-import { CahierTabs, MonthSwitcher, type ViewProps } from "./shared";
-import { AnnuellesPage, CadeauxPage, CoursesPage, DettesPage, FixesPage, ObjectifsPage } from "./CahierPages";
-import { AllocationPanel } from "./BudgetPanels";
-import { PAGE_THEME, usePageTheme, type ThemeName } from "@/lib/themes";
+import type { ViewProps } from "./shared";
 
-
-function DepartPage(props: ViewProps) {
-  const { report: r, state, month, setMonth, today, dispatch } = props;
+/** Mon point de départ : objectif de l'année, pourquoi, messages du mois */
+export function DepartPage(props: ViewProps & { open: (r: Route) => void }) {
+  const { report: r, state, dispatch, open } = props;
   const [goal, setGoal] = useState(state.profile.annualGoal);
   const [why, setWhy] = useState(state.profile.annualGoalWhy);
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Mon point de départ" subtitle="Pas de jugement : juste une photo de ma situation aujourd'hui" />
+
+      {r.alerts.length > 0 && (
+        <div className="space-y-2">
+          {r.alerts.slice(0, 3).map((a, i) => (
+            <div key={i} className={cx("flex items-start gap-2 rounded-2xl px-3.5 py-2.5 text-[13px] font-medium leading-snug",
+              a.tone === "bravo" ? "bg-sauge/10 text-sauge-fonce" : a.tone === "attention" ? "bg-corail/12 text-[#8f3a24]" : "bg-white text-foret border border-ligne")}>
+              <Icon name={a.tone === "bravo" ? "trophy" : a.tone === "attention" ? "heart" : "spark"} className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{a.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Card title={<span className="etiquette">Mon objectif financier de l&apos;année</span>}>
+        <textarea className={cx(inputCls, "h-20 py-2")} value={goal} onChange={(e) => setGoal(e.target.value)}
+          onBlur={() => goal.trim() !== state.profile.annualGoal && dispatch({ type: "patch_profile", patch: { annualGoal: goal.trim() } })}
+          placeholder="Ex. Constituer 3 mois de coussin de sécurité" aria-label="Mon objectif financier de l'année" />
+      </Card>
+      <Card title={<span className="etiquette">Pourquoi c&apos;est important pour moi</span>}>
+        <textarea className={cx(inputCls, "h-20 py-2")} value={why} onChange={(e) => setWhy(e.target.value)}
+          onBlur={() => why.trim() !== state.profile.annualGoalWhy && dispatch({ type: "patch_profile", patch: { annualGoalWhy: why.trim() } })}
+          placeholder="Ex. Dormir tranquille, même si la voiture tombe en panne" aria-label="Pourquoi c'est important pour moi" />
+      </Card>
+
+      <button onClick={() => open({ view: "reste", tab: "synthese" })}
+        className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-ligne bg-white text-[14px] font-semibold text-sauge-fonce">
+        Voir la cascade de mon reste à vivre <Icon name="right" className="h-4 w-4" />
+      </button>
+
+      <Quote>Chaque euro mis de côté est une promesse que tu te fais à toi-même.</Quote>
+    </div>
+  );
+}
+
+/** Synthèse du reste à vivre : la cascade du mois + l'aperçu du mois prochain */
+export function SynthesePage(props: ViewProps) {
+  const { report: r, state, month, setMonth, today } = props;
 
   // Mois futur (ou salaire pas encore saisi) : prévision à partir du dernier salaire connu
   const fc = r.forecast;
@@ -22,15 +64,6 @@ function DepartPage(props: ViewProps) {
   const next = addMonths(month, 1);
   const nr = useMemo(() => computeMonth(state, next, today), [state, next, today]);
 
-  const photo = [
-    { label: "Revenus du mois", hint: fc.isForecast ? "prévision : dernier salaire" : undefined, value: income, tone: "text-sauge" },
-    { label: "Dépenses fixes", hint: r.planned > 0 ? `dont ${formatEUR(r.planned)} prévus (factures, achats)` : "fixes + annuel ÷ 12 + cadeaux ÷ 12", value: r.photo.depensesFixes, tone: "text-foret" },
-    { label: "Dépenses variables", hint: `dépensé : ${formatEUR(r.photo.depensesVariablesConstatees)}`, value: r.photo.depensesVariables, tone: "text-foret" },
-    { label: "Épargne actuelle", value: r.photo.epargneActuelle, tone: "text-sauge" },
-    { label: "Dettes à rembourser", hint: `${formatEUR(r.photo.mensualitesDettes)} / mois`, value: r.photo.dettesARembourser, tone: "text-[#a8432b]" },
-    { label: "Reste à vivre", hint: fc.isForecast ? "prévision" : undefined, value: resteAVivre, tone: resteAVivre < 0 ? "text-[#a8432b]" : "text-sauge" },
-  ];
-
   const steps = [
     { label: fc.isForecast ? "Revenus (prévision)" : "Revenus", value: income, kind: "in" as const },
     { label: "Fixes & abonnements", value: -r.fixed, kind: "out" as const },
@@ -38,6 +71,7 @@ function DepartPage(props: ViewProps) {
     { label: "Provisions annuelles ÷ 12", value: -r.provisions, kind: "out" as const },
     { label: "Cadeaux & fêtes ÷ 12", value: -r.gifts, kind: "out" as const },
     { label: "Dépenses prévues (factures, achats)", value: -r.planned, kind: "out" as const },
+    { label: "Reste à vivre", value: resteAVivre, kind: "total" as const },
     { label: "Habitudes pré-réservées", value: -r.habits, kind: "out" as const },
     { label: "Reste à répartir", value: resteARepartir, kind: "total" as const },
     { label: "Déjà réparti", value: -r.allocated, kind: "out" as const },
@@ -55,42 +89,7 @@ function DepartPage(props: ViewProps) {
 
   return (
     <div className="space-y-4">
-      <MonthSwitcher month={month} setMonth={setMonth} today={today} />
-
-      <PageHeader title="Mon point de départ" subtitle="Pas de jugement : juste une photo de ma situation aujourd'hui" />
-
-      {r.alerts.length > 0 && (
-        <div className="space-y-2">
-          {r.alerts.slice(0, 3).map((a, i) => (
-            <div key={i} className={cx("flex items-start gap-2 rounded-2xl px-3.5 py-2.5 text-[13px] font-medium leading-snug",
-              a.tone === "bravo" ? "bg-sauge/10 text-sauge-fonce" : a.tone === "attention" ? "bg-corail/12 text-[#8f3a24]" : "bg-white text-foret border border-ligne")}>
-              <Icon name={a.tone === "bravo" ? "trophy" : a.tone === "attention" ? "heart" : "spark"} className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{a.text}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-2.5">
-        {photo.map((p) => (
-          <div key={p.label} className="rounded-2xl border border-ligne bg-white px-3.5 py-3">
-            <p className="etiquette">{p.label}</p>
-            <Money value={p.value} className={cx("mt-0.5 block text-[19px] font-extrabold", p.tone)} />
-            {p.hint && <p className="mt-0.5 text-[11px] leading-tight text-doux">{p.hint}</p>}
-          </div>
-        ))}
-      </div>
-
-      <Card title={<span className="etiquette">Mon objectif financier de l&apos;année</span>}>
-        <textarea className={cx(inputCls, "h-20 py-2")} value={goal} onChange={(e) => setGoal(e.target.value)}
-          onBlur={() => goal.trim() !== state.profile.annualGoal && dispatch({ type: "patch_profile", patch: { annualGoal: goal.trim() } })}
-          placeholder="Ex. Constituer 3 mois de coussin de sécurité" aria-label="Mon objectif financier de l'année" />
-      </Card>
-      <Card title={<span className="etiquette">Pourquoi c&apos;est important pour moi</span>}>
-        <textarea className={cx(inputCls, "h-20 py-2")} value={why} onChange={(e) => setWhy(e.target.value)}
-          onBlur={() => why.trim() !== state.profile.annualGoalWhy && dispatch({ type: "patch_profile", patch: { annualGoalWhy: why.trim() } })}
-          placeholder="Ex. Dormir tranquille, même si la voiture tombe en panne" aria-label="Pourquoi c'est important pour moi" />
-      </Card>
+      <PageHeader title="Mon reste à vivre" subtitle="Ce qui reste après les fixes et les crédits, et la mission de chaque euro" />
 
       <Card title={<span className="etiquette">La cascade du mois</span>} subtitle={r.income > 0 ? `Calculée automatiquement dès l'entrée du salaire de ${monthLabel(month, false)}.` : fc.isForecast ? "Prévision avec ton dernier salaire : saisis le vrai montant le jour de paie." : "Ajoute ton salaire : je déduis tout le reste automatiquement."}
         right={fc.isForecast ? <Badge tone="ardoise">Prévision</Badge> : undefined}>
@@ -154,39 +153,6 @@ function DepartPage(props: ViewProps) {
 
       <Quote>Chaque euro mis de côté est une promesse que tu te fais à toi-même.</Quote>
 
-    </div>
-  );
-}
-
-type Page = "depart" | "objectifs" | "fixes" | "annuelles" | "courses" | "cadeaux" | "dettes" | "repartir";
-
-export const ACCUEIL_PAGES: { key: Page; label: string; theme: ThemeName }[] = [
-  { key: "depart", label: "Mon point de départ", theme: PAGE_THEME.depart },
-  { key: "objectifs", label: "Mes 4 objectifs", theme: PAGE_THEME.objectifs },
-  { key: "fixes", label: "Dépenses fixes & abonnements", theme: PAGE_THEME.fixes },
-  { key: "annuelles", label: "Mes dépenses annuelles", theme: PAGE_THEME.annuelles },
-  { key: "courses", label: "Budget courses", theme: PAGE_THEME.courses },
-  { key: "cadeaux", label: "Budget cadeaux & fêtes", theme: PAGE_THEME.cadeaux },
-  { key: "dettes", label: "Mes dettes & remboursements", theme: PAGE_THEME.dettes },
-  { key: "repartir", label: "Répartir mon reste à vivre", theme: PAGE_THEME.repartir },
-];
-
-/** Accueil : les pages « budget » du cahier, chacune dans sa couleur */
-export default function HomeView(props: ViewProps) {
-  const [page, setPage] = useState<Page>("depart");
-  usePageTheme(ACCUEIL_PAGES.find((p) => p.key === page)!.theme);
-  return (
-    <div className="space-y-4">
-      <CahierTabs value={page} onChange={(p) => { setPage(p); window.scrollTo({ top: 0 }); }} pages={ACCUEIL_PAGES} />
-      {page !== "depart" && page !== "objectifs" && <MonthSwitcher month={props.month} setMonth={props.setMonth} today={props.today} />}
-      {page === "depart" && <DepartPage {...props} />}
-      {page === "objectifs" && <ObjectifsPage {...props} />}
-      {page === "fixes" && <FixesPage {...props} />}
-      {page === "annuelles" && <AnnuellesPage {...props} />}
-      {page === "courses" && <CoursesPage {...props} />}
-      {page === "cadeaux" && <CadeauxPage {...props} />}
-      {page === "dettes" && <DettesPage {...props} />}
-      {page === "repartir" && <><PageHeader title="Répartir mon reste à vivre" subtitle="Chaque euro reçoit une mission" /><AllocationPanel {...props} /></>}
     </div>
   );
 }
