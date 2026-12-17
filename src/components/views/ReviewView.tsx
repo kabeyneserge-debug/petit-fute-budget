@@ -8,8 +8,10 @@ import { CahierTabs, type ViewProps } from "./shared";
 import { SuiviMensuelPage } from "./CahierPages";
 import { withBase } from "@/lib/base-path";
 import { MONTH_THEMES, PAGE_THEME, usePageTheme, type ThemeName } from "@/lib/themes";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import GerantePage from "./GerantePage";
 
-type Tab = "suivi" | "annee" | "victoires" | "notes" | "ia" | "compte";
+type Tab = "suivi" | "annee" | "victoires" | "notes" | "ia" | "compte" | "gerante";
 
 const PAGES: { key: Tab; label: string; theme: ThemeName }[] = [
   { key: "suivi", label: "Suivi mensuel", theme: "rose" },
@@ -19,6 +21,7 @@ const PAGES: { key: Tab; label: string; theme: ThemeName }[] = [
   { key: "ia", label: "Règles IA", theme: PAGE_THEME.ia },
   { key: "compte", label: "Compte", theme: PAGE_THEME.compte },
 ];
+const GERANTE_PAGE = { key: "gerante" as Tab, label: "Espace gérante", theme: "turquoise" as ThemeName };
 
 export interface AccountProps {
   mode: "supabase" | "local";
@@ -34,24 +37,34 @@ export interface AccountProps {
   onExport: () => void;
   notifications: "unsupported" | "default" | "granted" | "denied";
   onEnableNotifications: () => void;
+  /** Espace gérante (codes d'accès) : lien affiché pour la gérante, ou en mode local pour le présenter */
+  onOpenGerante?: () => void;
 }
 
-export default function ReviewView(props: ViewProps & { account: AccountProps; initialTab?: string; onTabChange?: (t: Tab) => void }) {
-  const [tab, setTabState] = useState<Tab>(PAGES.some((p) => p.key === props.initialTab) ? (props.initialTab as Tab) : "suivi");
+export default function ReviewView(props: ViewProps & {
+  account: AccountProps; initialTab?: string; onTabChange?: (t: Tab) => void;
+  gerante?: { supabase: SupabaseClient | null; isAdmin: boolean };
+}) {
+  // L'onglet « Espace gérante » n'apparaît que pour la gérante (ou quand on l'ouvre depuis Compte en mode local)
+  const pages = props.gerante?.isAdmin || props.initialTab === "gerante" ? [...PAGES, GERANTE_PAGE] : PAGES;
+  const pick = (t?: string): Tab => (pages.some((p) => p.key === t) ? (t as Tab) : "suivi");
+  const [tab, setTabState] = useState<Tab>(pick(props.initialTab));
   const setTab = (t: Tab) => { setTabState(t); props.onTabChange?.(t); };
-  useEffect(() => { setTabState(PAGES.some((p) => p.key === props.initialTab) ? (props.initialTab as Tab) : "suivi"); }, [props.initialTab]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setTabState(pick(props.initialTab)); }, [props.initialTab]);
   const monthTheme = MONTH_THEMES[monthNumber(props.state, props.month) - 1];
-  usePageTheme(tab === "suivi" ? monthTheme : PAGES.find((p) => p.key === tab)!.theme);
+  usePageTheme(tab === "suivi" ? monthTheme : (pages.find((p) => p.key === tab) ?? PAGES[0]).theme);
   return (
     <div className="space-y-4">
       <CahierTabs value={tab} onChange={(t) => { setTab(t); window.scrollTo({ top: 0 }); }}
-        pages={PAGES.map((p) => (p.key === "suivi" ? { ...p, label: `Mois n° ${monthNumber(props.state, props.month)}`, theme: monthTheme } : p))} />
+        pages={pages.map((p) => (p.key === "suivi" ? { ...p, label: `Mois n° ${monthNumber(props.state, props.month)}`, theme: monthTheme } : p))} />
       {tab === "suivi" && <SuiviMensuelPage {...props} />}
       {tab === "annee" && <Year {...props} />}
       {tab === "victoires" && <Victories {...props} />}
       {tab === "notes" && <Notes {...props} />}
       {tab === "ia" && <Rules {...props} />}
       {tab === "compte" && <Account {...props.account} />}
+      {tab === "gerante" && <GerantePage supabase={props.gerante?.supabase ?? null} isAdmin={Boolean(props.gerante?.isAdmin)} toast={props.toast} />}
     </div>
   );
 }
@@ -255,6 +268,12 @@ function Account(a: AccountProps) {
         )}
         {a.mode === "supabase" && a.onSignOut && <Button variant="soft" className="mt-3 w-full" onClick={a.onSignOut}>Se déconnecter</Button>}
       </Card>
+
+      {a.onOpenGerante && (
+        <Card title="Espace gérante" subtitle="Vendre l'app avec un QR code unique par personne, qui ne s'active qu'une seule fois.">
+          <Button className="w-full" onClick={a.onOpenGerante}><Icon name="target" className="h-4 w-4" /> Ouvrir l&apos;espace gérante</Button>
+        </Card>
+      )}
 
       <Card title="Installer l'application" subtitle="Sur ton écran d'accueil, en plein écran, sans App Store. QR code et étapes détaillées pour iPhone et Android.">
         <Button className="w-full" onClick={a.onOpenInstall}><Icon name="plus" className="h-4 w-4" strokeWidth={2.4} /> Voir comment installer</Button>

@@ -72,8 +72,8 @@ function MonthPill({ month, setMonth, today }: Pick<ViewProps, "month" | "setMon
   );
 }
 
-export default function MainMenu(props: ViewProps & { open: (r: Route) => void; footer?: ReactNode }) {
-  const { state, report: r, month, setMonth, today, open, footer } = props;
+export default function MainMenu(props: ViewProps & { open: (r: Route) => void; footer?: ReactNode; isAdmin?: boolean }) {
+  const { state, report: r, month, setMonth, today, open, footer, isAdmin } = props;
   usePageTheme(PAGE_THEME.menu);
   const m = useMemo(() => mainMenu(r), [r]);
   const n = monthNumber(state, month);
@@ -88,6 +88,7 @@ export default function MainMenu(props: ViewProps & { open: (r: Route) => void; 
     { label: "Défi des 100 cases", theme: PAGE_THEME.defi, route: { view: "epargne", tab: "defi" } },
     { label: "Mon bilan de l'année", theme: PAGE_THEME.annee, route: { view: "bilan", tab: "annee" } },
     { label: "Mes victoires", theme: PAGE_THEME.victoires, route: { view: "bilan", tab: "victoires" } },
+    ...(isAdmin ? [{ label: "Espace gérante · QR codes", theme: "turquoise" as ThemeName, route: { view: "bilan", tab: "gerante" } as Route }] : []),
   ];
 
   return (

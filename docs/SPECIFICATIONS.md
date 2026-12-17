@@ -331,3 +331,54 @@ git add -A && git commit -m "v2.1 Menu principal"
 git push origin main              # GitHub Actions publie sur gh-pages (≈ 2 min)
 ```
 Sur les téléphones, le service worker passe en `pfb-v4`. L'app installée s'ouvre sur le menu dès sa prochaine ouverture, sans réinstallation.
+
+## 11. v2.2 : démarrage sans blocage & QR codes uniques (espace gérante)
+
+### Démarrage sans blocage
+- **Garde-fou** (`src/lib/boot-guard.ts`) : ce script est placé dans la page et s'exécute avant React. Il agit si un fichier de l'app ne se charge pas, ou si rien ne s'affiche en 12 s.
+  1. Il répare une fois automatiquement : il retire le service worker et ses caches, puis recharge la page.
+  2. Si le problème continue, il affiche une carte « Réparer l'app / Réessayer » avec le détail de l'erreur.
+  3. Le budget enregistré sur le téléphone (localStorage) n'est **jamais** effacé.
+- **Service worker `pfb-v5`** : il ne garde en cache que les réponses correctes (200). Un fichier manquant pendant une mise à jour ne peut donc plus bloquer l'app au démarrage. Le service worker est vérifié à chaque ouverture (`updateViaCache: "none"`).
+
+### QR codes uniques
+Une fonction serveur gère tout le cycle d'un code :
+1. **Création** : la gérante crée un code pour une personne précise (nom, contact, note de paiement). Le QR code ouvre l'app avec le code déjà rempli : `…/petit-fute-budget/?code=PFB-XXXX-XXXX`.
+2. **Activation** : le code s'active **une seule fois**, sur le compte (e-mail) qui l'utilise. La personne peut ensuite se connecter sur tous ses téléphones sans code.
+3. **Partage** : si quelqu'un d'autre utilise le même code, l'app répond « déjà activé par une autre personne ».
+4. **Suivi** : la gérante voit qui a activé le code, avec quel e-mail, quand, et la dernière visite.
+5. **Contrôle** : elle peut **désactiver** un code (la personne perd l'accès, sans que ses données soient effacées), le **réactiver** ou le **libérer** (en cas de changement de compte).
+
+Sécurité :
+- Sans accès valide, la RLS bloque la lecture et l'écriture du budget.
+- Alphabet sans I, O, 0, 1 : 32⁸ codes possibles. Au-delà de 10 essais ratés en une heure, le compte est bloqué pour une heure.
+- La table des codes n'est lisible que par la gérante. Toute modification passe par des fonctions `security definer`.
+
+**Devenir gérante** : la gérante ouvre une seule fois son **lien « clé gérante »** (`?gerante=GERANTE-…`) depuis son compte. La clé ne sert qu'une fois, et seule son empreinte SHA-256 est dans le dépôt (`admin_keys`).
+
+**Le budget déjà sur le téléphone est conservé** : à la première connexion à un compte vide, il est transféré automatiquement dans le compte.
+
+Fichiers :
+- `supabase/migrations/20261217_codes_acces.sql`, repris à la fin de `schema.sql`
+- `src/lib/access.ts`, `src/components/views/GerantePage.tsx`
+- Écrans « Active ton accès » et « Nouveau mot de passe », et bandeaux « code reçu » / « clé gérante reçue » dans `PetitFuteBudgetApp.tsx`
+
+Tests :
+- 38 tests unitaires.
+- 25 + 7 scénarios SQL sur PostgreSQL : activation unique, partage refusé, anti-devinette, désactivation, RLS, clé gérante.
+- Parcours complet dans le navigateur, sur un serveur de test qui exécute les vraies fonctions SQL :
+  1. Justine ouvre son lien, crée son compte et garde son budget.
+  2. Elle crée un code.
+  3. Marie l'active, son budget passe en ligne.
+  4. Paul est refusé.
+  5. Désactivation puis réactivation.
+  6. Marie se connecte sur un 2ᵉ téléphone.
+
+### Mise en route des comptes (une seule fois, par la personne qui héberge)
+1. Créer un projet gratuit sur supabase.com. Dans **Project Settings → API**, copier la *Project URL* et la clé *publishable* (`sb_publishable_…`).
+2. Dans **SQL Editor**, coller tout `supabase/schema.sql`, puis **Run**.
+3. Dans **Authentication** :
+   - **Sign In / Providers** : Email activé, *Allow anonymous sign-ins* désactivé. Désactiver aussi **Confirm email** tant qu'aucun SMTP n'est configuré : l'envoi d'e-mails intégré de Supabase est réservé à l'équipe du projet.
+   - **URL Configuration** : *Site URL* = `https://kabeyneserge-debug.github.io/petit-fute-budget/`. Dans *Redirect URLs*, ajouter la même adresse suivie de `**`.
+4. Dans GitHub, ouvrir le dépôt → **Settings → Secrets and variables → Actions → Variables**. Créer `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`, puis relancer « Publier sur GitHub Pages ». La clé publishable peut aussi être écrite dans `.env.production` : elle est publique par conception, la RLS protège les données.
+5. Envoyer à Justine son lien « clé gérante ». Elle l'ouvre sur son téléphone et crée son compte : son budget est conservé et l'espace gérante s'ouvre.

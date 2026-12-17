@@ -19,6 +19,7 @@ import { getSupabase } from "@/lib/supabase";
 import { withBase } from "@/lib/base-path";
 import { agentEndpoint } from "@/lib/agent-client";
 import { markBootReady } from "@/lib/boot-guard";
+import { claimAdminKey, clearAdminKey, clearPendingCode, getMyAccess, normalizeAdminKey, normalizeCode, pendingAdminKey, pendingCode, redeemCode, rememberAdminKey, rememberPendingCode, type MyAccess } from "@/lib/access";
 import { isUniverse, MENU, routeFromQuery, routeHash, routeTab, sameRoute, type Route } from "@/lib/routes";
 import { PAGE_THEME, THEMES, usePageTheme, type Theme } from "@/lib/themes";
 import type { BudgetState } from "@/lib/types";
@@ -47,6 +48,12 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const lastSynced = useRef<BudgetState | null>(null);
   const undoState = useRef<BudgetState | null>(null);
+  /* Codes d'accès uniques (comptes en ligne uniquement) */
+  const [access, setAccess] = useState<MyAccess | null>(null);
+  const [accessError, setAccessError] = useState<string | null>(null);
+  const [accessNonce, setAccessNonce] = useState(0);
+  const [recovery, setRecovery] = useState(false);
+  const toastRef = useRef<((text: string, tone?: "bravo" | "info") => void) | null>(null);
 
   /* ---------- Navigation : le menu principal d'abord, toujours ---------- */
   const [route, setRoute] = useState<Route>(MENU);
@@ -130,7 +137,13 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
     // À chaque ouverture : le menu principal. Un raccourci de l'icône ouvre sa page par-dessus le menu.
     // Le raccourci est consommé (retiré de l'adresse) pour ne pas se rejouer au retour.
     const clean = new URLSearchParams(q);
-    ["view", "action", "reparation"].forEach((k) => clean.delete(k));
+    // QR code personnel : ?code=PFB-XXXX-XXXX → gardé jusqu'à son activation sur le compte
+    const scanned = normalizeCode(q.get("code"));
+    if (scanned) rememberPendingCode(scanned);
+    // Lien « clé gérante » (donné une fois à la gérante) → espace gérante ouvert à sa connexion
+    const adminKey = normalizeAdminKey(q.get("gerante"));
+    if (adminKey) rememberAdminKey(adminKey);
+    ["view", "action", "reparation", "code", "gerante"].forEach((k) => clean.delete(k));
     const base = window.location.pathname + (clean.toString() ? `?${clean}` : "");
     const keep = () => (window.history.state ?? {}) as Record<string, unknown>;
     if (!demo) {
@@ -154,24 +167,68 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
   useEffect(() => {
     if (!supabase) { setRepo(new LocalRepository()); return; }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e === "PASSWORD_RECOVERY") setRecovery(true); });
     return () => sub.subscription.unsubscribe();
   }, [supabase]);
 
   const userId = session?.user.id ?? null;
+
+  /* ---------- Accès : code unique activé (ou gérante) ---------- */
+  useEffect(() => {
+    if (!supabase || !userId) { setAccess(null); setAccessError(null); return; }
+    let alive = true;
+    (async () => {
+      try {
+        let a = await getMyAccess(supabase);
+        const ak = pendingAdminKey();
+        if (ak && !a.isAdmin) {
+          const r = await claimAdminKey(supabase, ak);
+          clearAdminKey();
+          if (r.ok) { a = await getMyAccess(supabase); toastRef.current?.("Espace gérante activé : tu peux créer les QR codes uniques.", "bravo"); }
+          else setAccessError(r.message);
+        } else if (ak) clearAdminKey();
+        const pc = pendingCode();
+        if (!a.hasAccess && pc) {
+          const r = await redeemCode(supabase, pc);
+          clearPendingCode();
+          if (r.ok) { a = await getMyAccess(supabase); toastRef.current?.(`Accès activé avec le code ${r.code}. Bienvenue !`, "bravo"); }
+          else setAccessError(r.message);
+        } else if (pc && a.hasAccess) clearPendingCode();
+        if (alive) setAccess(a);
+      } catch (e) {
+        if (alive) setAccessError(`Impossible de vérifier ton accès (${(e as Error).message}).`);
+      }
+    })();
+    return () => { alive = false; };
+  }, [supabase, userId, accessNonce]);
+
+  const hasAccess = Boolean(access?.hasAccess);
   useEffect(() => {
     if (!supabase) return;
     setLoaded(false); setState(null); lastSynced.current = null;
-    setRepo(userId ? new SupabaseRepository(supabase, userId) : null);
-  }, [supabase, userId]);
+    setRepo(userId && hasAccess ? new SupabaseRepository(supabase, userId) : null);
+  }, [supabase, userId, hasAccess]);
 
   /* ---------- Chargement ---------- */
   useEffect(() => {
     if (!repo || !today) return;
     let cancelled = false;
     setLoadError(null);
-    repo.load().then((s) => {
+    repo.load().then(async (s) => {
       if (cancelled) return;
+      // Première connexion à un compte vide : on y transfère le budget déjà saisi sur ce téléphone
+      if (!s && repo.kind === "supabase") {
+        const local = await new LocalRepository().load().catch(() => null);
+        if (cancelled) return;
+        if (local) {
+          setState(local);
+          lastSynced.current = null; // la sauvegarde automatique l'envoie dans le compte
+          setSaveStatus("saving");
+          setLoaded(true);
+          toastRef.current?.("Ton budget de ce téléphone a été transféré dans ton compte.", "bravo");
+          return;
+        }
+      }
       if (!s && demo) {
         const ex = createExampleState(today);
         setState(ex);
@@ -228,6 +285,7 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
   }, []);
 
   const toast = useCallback((text: string, tone: "bravo" | "info" = "info") => setToastMsg({ text, tone, id: Date.now() }), []);
+  toastRef.current = toast;
   useEffect(() => {
     if (!toastMsg) return;
     const t = setTimeout(() => setToastMsg(null), 3400);
@@ -247,12 +305,22 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
   const report = useMemo(() => (state && month ? computeMonth(state, month, today) : null), [state, month, today]);
 
   // Un vrai écran s'affiche (menu, accueil, connexion, message) : le garde-fou de démarrage se retire
-  const bootReady = mounted && authReady && (Boolean(supabase && !session) || Boolean(loadError) || (loaded && (!state || Boolean(report))));
+  const bootReady = mounted && authReady && (Boolean(supabase && !session) || recovery || Boolean(loadError) || Boolean(accessError)
+    || Boolean(access && !access.hasAccess) || (loaded && (!state || Boolean(report))));
   useEffect(() => { if (bootReady) markBootReady(); }, [bootReady]);
 
   /* ---------- Écrans de démarrage ---------- */
   if (!mounted || !authReady) return <Splash />;
+  if (supabase && recovery && session) return <NewPasswordScreen supabase={supabase} onDone={() => setRecovery(false)} />;
   if (supabase && !session) return <AuthScreen supabase={supabase} />;
+  if (supabase && !access) {
+    return accessError ? <Splash message={accessError} onRetry={() => { setAccessError(null); setAccessNonce((n) => n + 1); }} /> : <Splash />;
+  }
+  if (supabase && access && !access.hasAccess) {
+    return <AccessGate supabase={supabase} email={session?.user.email ?? null}
+      message={accessError ?? (access.codeStatus === "revoked" ? "Ton code d'accès a été désactivé. Contacte Justine pour le réactiver." : null)}
+      onActivated={() => { setAccessError(null); setAccessNonce((n) => n + 1); }} onSignOut={() => supabase.auth.signOut()} />;
+  }
   if (loadError) return <Splash message={loadError} onRetry={() => setRepo(repo && (repo.kind === "local" ? new LocalRepository() : new SupabaseRepository(supabase!, userId!)))} />;
   if (!loaded) return <Splash />;
   if (!state) return <Onboarding today={today} onDone={(s) => { lastSynced.current = null; setState(s); }} />;
@@ -278,7 +346,7 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
       <main className="px-4 pb-32 pt-1">
         {route.view === "menu" && (
-          <MainMenu {...viewProps} open={open} footer={!demo ? <InstallBanner onOpen={() => setInstallOpen(true)} /> : undefined} />
+          <MainMenu {...viewProps} open={open} isAdmin={Boolean(access?.isAdmin)} footer={!demo ? <InstallBanner onOpen={() => setInstallOpen(true)} /> : undefined} />
         )}
         {isUniverse(route.view) && (
           <UniversePage key={route.view} {...viewProps} universe={route.view} tab={routeTab(route)} onTab={setTab} onBack={goMenu} open={open} />
@@ -289,7 +357,8 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
           </CahierPage>
         )}
         {route.view === "bilan" && (
-          <ReviewView {...viewProps} initialTab={routeTab(route)} onTabChange={setTab} account={{
+          <ReviewView {...viewProps} initialTab={routeTab(route)} onTabChange={setTab}
+            gerante={{ supabase, isAdmin: Boolean(access?.isAdmin) }} account={{
             mode: supabase ? "supabase" : "local",
             demo,
             onOpenInstall: () => setInstallOpen(true),
@@ -317,6 +386,8 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
             },
             notifications: notif,
             onEnableNotifications: async () => setNotif(await requestNotifications()),
+            // Gérante : toujours ; en mode local (comptes pas encore branchés) : pour présenter l'espace
+            onOpenGerante: access?.isAdmin || (!supabase && !demo) ? () => open({ view: "bilan", tab: "gerante" }) : undefined,
           }} />
         )}
       </main>
@@ -426,9 +497,69 @@ function Splash({ message, onRetry }: { message?: string; onRetry?: () => void }
 }
 
 /* ---------------- Connexion publique ---------------- */
+/** Compte d'essai anonyme : désactivé, car l'accès se fait avec un code unique rattaché à un e-mail */
+const SHOW_TRY_NOW = false;
+
+/** Écran « Active ton accès » : compte connecté mais sans code activé */
+function AccessGate({ supabase, email, message, onActivated, onSignOut }: { supabase: SupabaseClient; email: string | null; message: string | null; onActivated: () => void; onSignOut: () => void }) {
+  usePageTheme("lavande");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(message);
+  const submit = async () => {
+    const key = normalizeAdminKey(code);
+    const c = key ? null : normalizeCode(code);
+    if (!key && !c) { setMsg("Le code ressemble à PFB-XXXX-XXXX (8 lettres ou chiffres après PFB)."); return; }
+    setBusy(true); setMsg(null);
+    const r = key ? await claimAdminKey(supabase, key) : await redeemCode(supabase, c!);
+    setBusy(false);
+    if (r.ok) onActivated(); else setMsg(r.message);
+  };
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center bg-menthe px-6 py-10">
+      <Logo size={56} />
+      <h1 className="titre mt-5 text-[26px] font-semibold leading-tight text-foret">Active ton accès</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-doux">Scanne le QR code personnel que tu as reçu avec l&apos;appareil photo du téléphone, ou tape ton code ci-dessous.</p>
+      <form className="mt-6 space-y-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <input className={cx(inputCls, "num h-14 text-center text-[20px] font-bold uppercase tracking-[0.08em]")} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="PFB-XXXX-XXXX" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={32} aria-label="Code d'accès" />
+        <Button type="submit" className="w-full" disabled={busy}>{busy ? "Vérification…" : "Activer mon accès"}</Button>
+      </form>
+      {msg && <p className="mt-3 rounded-xl bg-white px-3 py-2 text-[13px] leading-snug text-foret" role="alert">{msg}</p>}
+      <p className="mt-6 text-[12px] text-doux">Chaque code ne s&apos;active qu&apos;une seule fois, sur un seul compte. Pas de code ? Demande-le à Justine. Gérante : tape ici ta clé gérante.</p>
+      <button onClick={onSignOut} className="mt-4 text-left text-[13px] font-semibold text-sauge-fonce">Connecté avec {email ?? "ce compte"} · changer de compte</button>
+    </div>
+  );
+}
+
+/** Lien « mot de passe oublié » ouvert : choisir un nouveau mot de passe */
+function NewPasswordScreen({ supabase, onDone }: { supabase: SupabaseClient; onDone: () => void }) {
+  usePageTheme("lavande");
+  const [password, setPassword] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center bg-menthe px-6 py-10">
+      <Logo size={56} />
+      <h1 className="titre mt-5 text-[26px] font-semibold text-foret">Nouveau mot de passe</h1>
+      <form className="mt-5 space-y-2" onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true);
+        const { error } = await supabase.auth.updateUser({ password });
+        setBusy(false);
+        if (error) setMsg(error.message); else onDone();
+      }}>
+        <input className={inputCls} type="password" required minLength={8} autoComplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Nouveau mot de passe" />
+        <Button type="submit" className="w-full" disabled={busy}>Enregistrer</Button>
+      </form>
+      {msg && <p className="mt-3 rounded-xl bg-white px-3 py-2 text-[13px] text-foret">{msg}</p>}
+    </div>
+  );
+}
 function AuthScreen({ supabase }: { supabase: SupabaseClient }) {
   usePageTheme("lavande");
-  const [mode, setMode] = useState<"choice" | "signin" | "signup">("choice");
+  const code = pendingCode();
+  const adminKey = pendingAdminKey();
+  const [mode, setMode] = useState<"choice" | "signin" | "signup" | "reset">(code ? "signup" : adminKey ? "signin" : "choice");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -442,11 +573,17 @@ function AuthScreen({ supabase }: { supabase: SupabaseClient }) {
   };
   const submit = async () => {
     setBusy(true); setMsg(null);
+    if (mode === "reset") {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + withBase("/") });
+      setMsg(error ? error.message : "Si un compte existe avec cet e-mail, tu vas recevoir un lien pour choisir un nouveau mot de passe.");
+      setBusy(false);
+      return;
+    }
     const res = mode === "signup"
       ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + withBase("/") } })
       : await supabase.auth.signInWithPassword({ email, password });
     if (res.error) setMsg(res.error.message === "Invalid login credentials" ? "E-mail ou mot de passe incorrect." : res.error.message);
-    else if (mode === "signup" && !res.data.session) setMsg("Presque fini : clique sur le lien reçu par e-mail pour activer ton compte.");
+    else if (mode === "signup" && !res.data.session) setMsg(`Presque fini : clique sur le lien reçu par e-mail pour confirmer ton compte${code ? ", puis reconnecte-toi : ton code sera activé automatiquement" : ""}.`);
     setBusy(false);
   };
 
@@ -465,18 +602,39 @@ function AuthScreen({ supabase }: { supabase: SupabaseClient }) {
       </div>
 
       <div className="mt-8 space-y-3">
+        {adminKey && !code && (
+          <div className="rounded-2xl border-2 border-sauge bg-white px-4 py-3">
+            <p className="etiquette">Clé gérante reçue ✓</p>
+            <p className="mt-1 text-[13px] text-doux">Connecte-toi (ou crée ton compte) : ton espace gérante s&apos;ouvrira pour créer les QR codes uniques. Ton budget de ce téléphone est conservé.</p>
+          </div>
+        )}
+        {code && (
+          <div className="rounded-2xl border-2 border-sauge bg-white px-4 py-3">
+            <p className="etiquette">Ton code d&apos;accès personnel</p>
+            <p className="num mt-0.5 text-[20px] font-bold tracking-[0.06em] text-foret">{code} ✓</p>
+            <p className="mt-1 text-[13px] text-doux">Crée ton compte (ou connecte-toi) : le code s&apos;active sur ton compte, une seule fois.</p>
+          </div>
+        )}
         {mode === "choice" ? (
           <>
-            <Button className="w-full" onClick={tryNow} disabled={busy}>Tester tout de suite</Button>
-            <Button variant="soft" className="w-full" onClick={() => setMode("signup")}>Créer mon compte</Button>
-            <button className="w-full text-[14px] font-semibold text-sauge-fonce" onClick={() => setMode("signin")}>J&apos;ai déjà un compte</button>
+            <Button className="w-full" onClick={() => setMode("signup")}>Créer mon compte</Button>
+            <Button variant="soft" className="w-full" onClick={() => setMode("signin")}>J&apos;ai déjà un compte</Button>
+            {SHOW_TRY_NOW && <button className="w-full text-[14px] font-semibold text-sauge-fonce" onClick={tryNow} disabled={busy}>Tester tout de suite</button>}
           </>
+        ) : mode === "reset" ? (
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+            <p className="text-[14px] text-foret">Mot de passe oublié ? Entre ton e-mail, on t&apos;envoie un lien.</p>
+            <input className={inputCls} type="email" required autoComplete="email" placeholder="ton@email.fr" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail" />
+            <Button type="submit" className="w-full" disabled={busy}>Recevoir le lien</Button>
+            <button type="button" className="w-full text-[13px] text-doux" onClick={() => setMode("signin")}>← Retour</button>
+          </form>
         ) : (
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
             <input className={inputCls} type="email" required autoComplete="email" placeholder="ton@email.fr" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail" />
             <input className={inputCls} type="password" required minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="Mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Mot de passe" />
             <Button type="submit" className="w-full" disabled={busy}>{mode === "signup" ? "Créer mon compte" : "Me connecter"}</Button>
             <button type="button" className="w-full text-[14px] font-semibold text-doux" onClick={() => setMode(mode === "signup" ? "signin" : "signup")}>{mode === "signup" ? "J'ai déjà un compte" : "Créer un compte"}</button>
+            {mode === "signin" && <button type="button" className="w-full text-[13px] font-semibold text-sauge-fonce" onClick={() => setMode("reset")}>Mot de passe oublié ?</button>}
             <button type="button" className="w-full text-[13px] text-doux" onClick={() => setMode("choice")}>← Retour</button>
           </form>
         )}

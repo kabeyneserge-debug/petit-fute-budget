@@ -70,3 +70,10 @@ h1, h2, h3, .titre { font-family: var(--font-titre); }
 .carte-menu:active { transform: translateY(3px); }
 .carte-menu:focus-visible { outline: 3px solid var(--color-foret); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .carte-menu { transition: none; } .carte-menu:active { transform: none; } }
+
+/* Impression d'une carte d'accès (Espace gérante) : seule la carte choisie sort sur la page */
+@media print {
+  html.impression-carte body * { visibility: hidden !important; }
+  html.impression-carte [data-imprimer], html.impression-carte [data-imprimer] * { visibility: visible !important; }
+  html.impression-carte [data-imprimer] { position: absolute; left: 0; top: 0; width: 95mm; border: 1px solid #999 !important; }
+}
