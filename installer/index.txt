@@ -1,0 +1,50 @@
+1:"$Sreact.fragment"
+a:"/petit-fute-budget/_next/static/chunks/12zzghlqdi8c5.js"
+b:I[68027,["$a"],"default",1]
+:HL["/petit-fute-budget/_next/static/chunks/0jhqmq018d5cl.css","style"]
+:HC["/",""]
+2:Tbda,(function(){try{
+var K='pfb-reparation',w=window,lance=false;w.__pfbErreurs=[];
+function base(){var p=location.pathname,i=p.indexOf('/installer');return i>=0?p.slice(0,i+1):p.replace(/[^\/]*$/,'');}
+function dejaTente(){try{var t=+sessionStorage.getItem(K);return t&&Date.now()-t<120000;}catch(e){return false;}}
+function reparer(){if(lance)return;lance=true;try{sessionStorage.setItem(K,String(Date.now()));}catch(e){}
+var ps=[],fini=false,go=function(){if(fini)return;fini=true;location.replace(base()+'?reparation='+Date.now());};
+try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)ps.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister();}));}));}catch(e){}
+try{if(w.caches)ps.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}));}catch(e){}
+Promise.all(ps).then(go,go);setTimeout(go,3000);}
+function aide(){if(w.__pfbPret||document.getElementById('pfb-aide')||!document.body)return;
+var d=document.createElement('div'),err=w.__pfbErreurs.slice(-2).join(' \u00b7 ').replace(/[<>&"]/g,'');d.id='pfb-aide';d.setAttribute('role','alert');
+d.style.cssText='position:fixed;left:16px;right:16px;bottom:24px;z-index:9999;max-width:448px;margin:0 auto;background:#fff;border:2px solid #E0D0AE;border-radius:18px;padding:16px;font:14px/1.45 system-ui,sans-serif;color:#4A3F55;box-shadow:0 8px 24px rgba(74,63,85,.18)';
+d.innerHTML='<b style="font-size:15px">L\u2019app a du mal \u00e0 d\u00e9marrer.</b><br>V\u00e9rifie ta connexion, puis touche \u00ab\u00a0R\u00e9parer\u00a0\u00bb. Ton budget est conserv\u00e9.'+(err?'<div style="margin-top:6px;font-size:11px;color:#6B6070;word-break:break-word">D\u00e9tail\u00a0: '+err+'</div>':'')+'<div style="display:flex;gap:8px;margin-top:12px"><button id="pfb-rep" style="flex:1;height:44px;border:0;border-radius:12px;background:#8D704A;color:#fff;font-weight:700;font-size:15px">R\u00e9parer l\u2019app</button><button id="pfb-rel" style="flex:1;height:44px;border:1.5px solid #E0D0AE;border-radius:12px;background:#fff;color:#5A4830;font-weight:700;font-size:15px">R\u00e9essayer</button></div>';
+document.body.appendChild(d);document.getElementById('pfb-rep').onclick=function(){lance=false;try{sessionStorage.removeItem(K);}catch(e){}reparer();};document.getElementById('pfb-rel').onclick=function(){location.reload();};}
+w.addEventListener('error',function(e){var t=e.target;
+if(t&&t!==w&&(t.tagName==='SCRIPT'||t.tagName==='LINK')){var u=t.src||t.href||'';w.__pfbErreurs.push('fichier non charg\u00e9 '+u.split('/').pop());
+if(u.indexOf('/_next/')>=0&&!w.__pfbPret){if(!dejaTente())reparer();else setTimeout(aide,300);}}
+else if(e.message){w.__pfbErreurs.push(String(e.message).slice(0,160));}},true);
+w.addEventListener('unhandledrejection',function(e){var r=e.reason;w.__pfbErreurs.push(String(r&&r.message||r).slice(0,160));});
+setTimeout(function(){if(w.__pfbPret)return;if(!dejaTente())reparer();else aide();},12000);
+}catch(e){}})();6:X
+7:[["children",{"s":"__PAGE__","h":512,"d":{"r":"$L8","p":false,"v":null}}]]
+4:[["children",{"s":"installer","h":512,"d":{"r":"$L5","p":false,"v":"$6"},"c":"$Q7"}]]
+0:{"P":null,"c":["","installer",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/petit-fute-budget/_next/static/chunks/0jhqmq018d5cl.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/petit-fute-budget/_next/static/chunks/12zzghlqdi8c5.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"fr","data-pf":"creme","children":[["$","head",null,{"children":["$","script",null,{"dangerouslySetInnerHTML":{"__html":"$2"}}]}],"$L3"]}]]}],"p":false,"v":null},"c":"$Q4"},"h":{"r":"$L9","p":false,"v":null}},"m":"$undefined","G":["$b",["$Lc"]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"8NtmOEwNTsvVxXLTp2eAH"}
+d:I[39756,["$a"],"default"]
+e:I[37457,["$a"],"default"]
+f:"/petit-fute-budget/_next/static/chunks/07nr9r3k-_d3l.js"
+10:"/petit-fute-budget/_next/static/chunks/19m5oka2yfuyz.js"
+11:I[90752,["$a","$f","$10"],"default"]
+12:I[97367,["$a"],"OutletBoundary"]
+13:"$Sreact.suspense"
+15:"ViewportBoundary"
+16:I[97367,["$a"],"$15"]
+18:"MetadataBoundary"
+19:I[97367,["$a"],"$18"]
+3:["$","body",null,{"children":["$","$Ld",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Le",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":{"fontFamily":"system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\"","height":"100vh","textAlign":"center","display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"center"},"children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":{"display":"inline-block","margin":"0 20px 0 0","padding":"0 23px 0 0","fontSize":24,"fontWeight":500,"verticalAlign":"top","lineHeight":"49px"},"children":404}],["$","div",null,{"style":{"display":"inline-block"},"children":["$","h2",null,{"style":{"fontSize":14,"fontWeight":400,"lineHeight":"49px","margin":0},"children":"This page could not be found."}]}]]}]}]],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]
+5:["$","$1","c",{"children":[null,["$","$Ld",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Le",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+8:["$","$1","c",{"children":[["$","$L11",null,{}],[["$","script","script-0",{"src":"/petit-fute-budget/_next/static/chunks/07nr9r3k-_d3l.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/petit-fute-budget/_next/static/chunks/19m5oka2yfuyz.js","async":true,"nonce":"$undefined"}]],["$","$L12",null,{"children":["$","$13",null,{"name":"Next.MetadataOutlet","children":"$@14"}]}]]}]
+9:["$","$1","h",{"children":[null,["$","$L16",null,{"children":"$L17"}],["$","$L19",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$13",null,{"name":"Next.Metadata","children":"$L1a"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}]
+c:["$","link","0",{"rel":"stylesheet","href":"/petit-fute-budget/_next/static/chunks/0jhqmq018d5cl.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+6:C
+17:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#F7F2E7"}]]
+1b:I[27201,["$a"],"IconMark"]
+14:null
+1a:[["$","title","0",{"children":"Installer Petit Futé Budget sur ton téléphone"}],["$","meta","1",{"name":"description","content":"Scanne le QR code puis suis les étapes pour installer Petit Futé Budget sur iPhone ou Android, sans App Store."}],["$","meta","2",{"name":"application-name","content":"Petit Futé Budget"}],["$","link","3",{"rel":"manifest","href":"/petit-fute-budget/manifest.json","crossOrigin":"$undefined"}],["$","meta","4",{"name":"format-detection","content":"telephone=no"}],["$","meta","5",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","6",{"name":"apple-mobile-web-app-title","content":"Petit Futé"}],["$","meta","7",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}],["$","link","8",{"rel":"icon","href":"/petit-fute-budget/icons/favicon-32.png","sizes":"32x32"}],["$","link","9",{"rel":"icon","href":"/petit-fute-budget/icons/icon.svg","type":"image/svg+xml"}],["$","link","10",{"rel":"apple-touch-icon","href":"/petit-fute-budget/icons/apple-touch-icon.png","sizes":"180x180"}],["$","$L1b","11",{}]]

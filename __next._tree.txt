@@ -1,0 +1,4 @@
+:HL["/petit-fute-budget/_next/static/chunks/0jhqmq018d5cl.css","style"]
+:HC["/",""]
+1:[["children",{"s":"__PAGE__","h":128}]]
+0:{"b":"8NtmOEwNTsvVxXLTp2eAH","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
