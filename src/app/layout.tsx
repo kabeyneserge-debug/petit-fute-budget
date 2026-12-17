@@ -5,6 +5,7 @@ import "@fontsource/poppins/600.css";
 import "@fontsource/poppins/700.css";
 import "./globals.css";
 import { BASE_PATH } from "@/lib/base-path";
+import { BOOT_GUARD } from "@/lib/boot-guard";
 
 export const metadata: Metadata = {
   title: "Petit Futé Budget — Ton assistant budget & achats",
@@ -30,6 +31,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" data-pf="creme">
+      <head>
+        {/* Garde-fou : si l'app ne démarre pas, réparation automatique (le budget est conservé) */}
+        <script dangerouslySetInnerHTML={{ __html: BOOT_GUARD }} />
+      </head>
       <body>{children}</body>
     </html>
   );

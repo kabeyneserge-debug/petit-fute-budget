@@ -4,13 +4,14 @@ import InstallGuide, { AppIcon } from "@/components/InstallGuide";
 import { Button, Icon } from "@/components/ui";
 import { isStandalone } from "@/lib/install";
 import { withBase } from "@/lib/base-path";
+import { markBootReady } from "@/lib/boot-guard";
 import { usePageTheme } from "@/lib/themes";
 
 /** Page publique /installer : cible du QR code et affiche A4 imprimable. */
 export default function InstallerPage() {
   usePageTheme("turquoise");
   // Si l'app a été ajoutée depuis cette page, elle s'ouvre directement sur le budget
-  useEffect(() => { if (isStandalone()) window.location.replace(withBase("/")); }, []);
+  useEffect(() => { markBootReady(); if (isStandalone()) window.location.replace(withBase("/")); }, []);
   return (
     <div className="safe-top mx-auto min-h-dvh max-w-[760px] bg-menthe px-4 pb-12 pt-6 print:max-w-none print:bg-white print:p-0">
       <header className="flex items-center gap-3">

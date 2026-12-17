@@ -1,13 +1,16 @@
 /* Petit Futé Budget — service worker (PWA installable iOS, Android, ordinateur)
  * Fonctionne à la racine d'un domaine comme dans un sous-dossier (GitHub Pages).
  * Coquille de l'app en cache ; réseau d'abord pour les pages ; jamais de cache
- * pour /api ni pour Supabase (données personnelles). */
-const VERSION = "pfb-v4";
+ * pour /api ni pour Supabase (données personnelles).
+ * v5 : seules les réponses correctes (200) sont gardées — un fichier manquant
+ * pendant une mise à jour ne peut plus bloquer l'app au démarrage. */
+const VERSION = "pfb-v5";
 const BASE = new URL(self.registration.scope).pathname; // ex. « / » ou « /petit-fute-budget/ »
 const SHELL = [BASE, BASE + "manifest.json", BASE + "icons/icon-192.png", BASE + "icons/icon-512.png", BASE + "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // La coquille est mise en cache au mieux : un échec ne bloque jamais l'installation de la nouvelle version
+  event.waitUntil(caches.open(VERSION).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -41,13 +44,17 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            const copy = res.clone();
-            caches.open(VERSION).then((c) => c.put(req, copy));
+            if (res.ok && res.type === "basic") { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
             return res;
           })
       )
     );
   }
+});
+
+/* Réparation demandée par l'app : on vide les caches */
+self.addEventListener("message", (event) => {
+  if (event.data === "pfb-purge") event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
 });
 
 /* Notifications bienveillantes (ex. fin de la pause de 7 jours) */

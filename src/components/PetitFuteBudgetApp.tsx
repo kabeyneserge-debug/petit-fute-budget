@@ -18,6 +18,7 @@ import { LocalRepository, SupabaseRepository, type BudgetRepository } from "@/li
 import { getSupabase } from "@/lib/supabase";
 import { withBase } from "@/lib/base-path";
 import { agentEndpoint } from "@/lib/agent-client";
+import { markBootReady } from "@/lib/boot-guard";
 import { isUniverse, MENU, routeFromQuery, routeHash, routeTab, sameRoute, type Route } from "@/lib/routes";
 import { PAGE_THEME, THEMES, usePageTheme, type Theme } from "@/lib/themes";
 import type { BudgetState } from "@/lib/types";
@@ -129,7 +130,7 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
     // À chaque ouverture : le menu principal. Un raccourci de l'icône ouvre sa page par-dessus le menu.
     // Le raccourci est consommé (retiré de l'adresse) pour ne pas se rejouer au retour.
     const clean = new URLSearchParams(q);
-    ["view", "action"].forEach((k) => clean.delete(k));
+    ["view", "action", "reparation"].forEach((k) => clean.delete(k));
     const base = window.location.pathname + (clean.toString() ? `?${clean}` : "");
     const keep = () => (window.history.state ?? {}) as Record<string, unknown>;
     if (!demo) {
@@ -146,7 +147,7 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
     }
     if (q.get("action") === "saisie") setQuickOpen(true);
     if (q.get("action") === "installer") setInstallOpen(true);
-    if (!demo && "serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register(withBase("/sw.js"), { scope: withBase("/") }).catch(() => {});
+    if (!demo && "serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register(withBase("/sw.js"), { scope: withBase("/"), updateViaCache: "none" }).then((r) => r.update().catch(() => {})).catch(() => {});
   }, [demo]);
 
   /* ---------- Authentification ---------- */
@@ -244,6 +245,10 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
   }, [state, today, demo, session]);
 
   const report = useMemo(() => (state && month ? computeMonth(state, month, today) : null), [state, month, today]);
+
+  // Un vrai écran s'affiche (menu, accueil, connexion, message) : le garde-fou de démarrage se retire
+  const bootReady = mounted && authReady && (Boolean(supabase && !session) || Boolean(loadError) || (loaded && (!state || Boolean(report))));
+  useEffect(() => { if (bootReady) markBootReady(); }, [bootReady]);
 
   /* ---------- Écrans de démarrage ---------- */
   if (!mounted || !authReady) return <Splash />;
