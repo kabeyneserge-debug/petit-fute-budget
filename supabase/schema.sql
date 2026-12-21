@@ -156,8 +156,8 @@ begin
   if exists (select 1 from public.savings_projects where id = new.id) then
     return new;
   end if;
-  if (select count(*) from public.savings_projects where user_id = new.user_id) >= 4 then
-    raise exception 'Maximum 4 projets d''épargne simultanés';
+  if (select count(*) from public.savings_projects where user_id = new.user_id) >= 50 then
+    raise exception 'Maximum 50 projets d''épargne simultanés';
   end if;
   return new;
 end $$;

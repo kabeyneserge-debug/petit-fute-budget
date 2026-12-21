@@ -13,7 +13,7 @@
  *      = RESTE À VIVRE
  *   5. − Habitudes mémorisées pré-réservées (essence, courses…)
  *      = RESTE À RÉPARTIR (« reste à vivre libre »)
- *   6. − Répartition : enveloppes, fonds d'urgence, 4 projets, voyage, défi 100 cases
+ *   6. − Répartition : enveloppes, fonds d'urgence, projets d'épargne, voyage, défi 100 cases
  *      = NON RÉPARTI (objectif : 0 €, chaque euro a une mission)
  */
 import type {

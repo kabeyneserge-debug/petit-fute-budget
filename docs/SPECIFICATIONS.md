@@ -382,3 +382,9 @@ Tests :
    - **URL Configuration** : *Site URL* = `https://kabeyneserge-debug.github.io/petit-fute-budget/`. Dans *Redirect URLs*, ajouter la même adresse suivie de `**`.
 4. Dans GitHub, ouvrir le dépôt → **Settings → Secrets and variables → Actions → Variables**. Créer `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`, puis relancer « Publier sur GitHub Pages ». La clé publishable peut aussi être écrite dans `.env.production` : elle est publique par conception, la RLS protège les données.
 5. Envoyer à Justine son lien « clé gérante ». Elle l'ouvre sur son téléphone et crée son compte : son budget est conservé et l'espace gérante s'ouvre.
+
+## 12. v2.3 : autant de projets d'épargne qu'on veut (21/12/2026)
+- La page « Mon projet d'épargne » n'est plus limitée à 4 projets. Un bouton **+ Ajouter un projet** suit le dernier projet. Chaque pastille montre le numéro, le nom et le pourcentage atteint.
+- Tous les projets sont pris en compte partout : épargne actuelle, répartition, calendrier, bilan et assistant IA.
+- La seule limite est un garde-fou de 50 projets. Côté Supabase, `migrations/20261221_projets_illimites.sql` remplace l'ancienne limite de 4, déjà corrigée dans `schema.sql`.
+- Aucune migration de données : les projets déjà saisis restent en place (40 tests).

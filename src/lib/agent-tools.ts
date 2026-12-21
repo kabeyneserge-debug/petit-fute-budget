@@ -93,7 +93,7 @@ export const AGENT_TOOLS = [
   },
   {
     name: "add_savings_project",
-    description: "Crée un projet d'épargne (4 maximum).",
+    description: "Crée un nouveau projet d'épargne (on peut en avoir autant qu'on veut).",
     input_schema: { type: "object", properties: { name: str("Nom"), target: money("Objectif"), target_date: str("Date cible YYYY-MM-DD"), why: str("Pourquoi ce projet compte pour moi") }, required: ["name", "target"] },
   },
   {
@@ -257,7 +257,7 @@ export function toolCallsToActions(calls: ToolCall[], state: BudgetState, today:
       case "add_savings_project": {
         const target = cents(i.target); const name = cap(text(i.name));
         if (!target || !name) { notes.push("Projet incomplet (nom et objectif)."); break; }
-        if (working.savingsProjects.length >= MAX_SAVINGS_PROJECTS) { notes.push("Tu as déjà 4 projets : termine ou supprime-en un pour en créer un nouveau."); break; }
+        if (working.savingsProjects.length >= MAX_SAVINGS_PROJECTS) { notes.push(`Tu as déjà ${MAX_SAVINGS_PROJECTS} projets : termine ou supprime-en un pour en créer un nouveau.`); break; }
         push({ type: "upsert", collection: "savingsProjects", item: { id: uid(), name, target, targetDate: isDate(i.target_date) ? i.target_date : null, why: text(i.why, 280), contributions: [] } });
         break;
       }

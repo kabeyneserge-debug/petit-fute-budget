@@ -281,7 +281,7 @@
     },
     {
       "name": "add_savings_project",
-      "description": "Crée un projet d'épargne (4 maximum).",
+      "description": "Crée un nouveau projet d'épargne (on peut en avoir autant qu'on veut).",
       "input_schema": {
         "type": "object",
         "properties": {

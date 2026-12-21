@@ -183,7 +183,7 @@ function TripPage({ state, report: r, today, dispatch, toast, kind, setKind }: V
 }
 
 /* ================================================================== */
-/* Mon projet d'épargne (4 projets, une couleur chacun)                 */
+/* Mon projet d'épargne : autant de projets qu'on veut, bouton +        */
 /* ================================================================== */
 function EpargnePage({ state, report: r, today, dispatch, toast, slot, setSlot }: ViewProps & { slot: number; setSlot: (n: number) => void }) {
   const p = state.savingsProjects[slot];
@@ -193,21 +193,29 @@ function EpargnePage({ state, report: r, today, dispatch, toast, slot, setSlot }
   return (
     <div className="space-y-4">
       <PageHeader title="Mon projet d'épargne" subtitle="Un rêve + une date + un petit montant régulier" />
-      <div className="grid grid-cols-4 gap-2">
-        {Array.from({ length: MAX_SAVINGS_PROJECTS }, (_, i) => {
-          const proj = state.savingsProjects[i];
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Mes projets d'épargne">
+        {state.savingsProjects.map((proj, i) => {
+          const pct = r.projects.find((x) => x.id === proj.id)?.percent ?? 0;
           return (
-            <button key={i} onClick={() => setSlot(i)} aria-pressed={slot === i}
+            <button key={proj.id} onClick={() => setSlot(i)} aria-pressed={slot === i}
               className={cx("rounded-2xl border-2 bg-panel px-1.5 py-2 text-center text-sauge-fonce transition", slot === i ? "border-sauge shadow-sm" : "border-ligne opacity-80")}>
               <span className="titre block text-[12px] font-bold">Projet {i + 1}</span>
-              <span className="block truncate text-[10.5px]">{proj ? proj.name : "à créer"}</span>
+              <span className="block truncate text-[10.5px]">{proj.name}</span>
+              <span className="num block text-[10px] font-bold">{pct} %</span>
             </button>
           );
         })}
+        {state.savingsProjects.length < MAX_SAVINGS_PROJECTS && (
+          <button onClick={() => setSlot(state.savingsProjects.length)} aria-pressed={!p} aria-label="Ajouter un projet"
+            className={cx("flex min-h-[64px] flex-col items-center justify-center rounded-2xl border-2 border-dashed px-1.5 py-2 text-sauge-fonce transition", !p ? "border-sauge bg-panel" : "border-ligne bg-white")}>
+            <span className="text-[24px] font-bold leading-none">+</span>
+            <span className="mt-0.5 text-[10.5px] font-semibold">Ajouter un projet</span>
+          </button>
+        )}
       </div>
 
       {!p || !pr ? (
-        state.savingsProjects.length < slot ? <Empty>Crée d&apos;abord les projets précédents.</Empty> : (
+        state.savingsProjects.length >= MAX_SAVINGS_PROJECTS ? <Empty>Tu as déjà {MAX_SAVINGS_PROJECTS} projets : termine ou supprime-en un pour en créer un nouveau.</Empty> : (
           <Card title={<span className="etiquette">Nouveau projet</span>}>
             <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); const tgt = parseEurosInput(n.target); if (n.name.trim() && tgt) { dispatch({ type: "upsert", collection: "savingsProjects", item: { id: uid(), name: n.name.trim(), target: tgt, targetDate: n.date || null, why: n.why.trim(), contributions: [] } }); setSlot(state.savingsProjects.length); setN({ name: "", target: "", date: "", why: "" }); } }}>
               <Labeled label="Mon projet"><input className={inputCls} placeholder="Ex. Vélo électrique" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} aria-label="Mon projet" /></Labeled>
@@ -216,7 +224,7 @@ function EpargnePage({ state, report: r, today, dispatch, toast, slot, setSlot }
                 <Labeled label="Pour le"><input className={inputCls} type="date" value={n.date} onChange={(e) => setN({ ...n, date: e.target.value })} aria-label="Pour le" /></Labeled>
               </div>
               <Labeled label="Pourquoi ce projet compte pour moi"><textarea className={cx(inputCls, "h-20 py-2")} value={n.why} onChange={(e) => setN({ ...n, why: e.target.value })} aria-label="Pourquoi ce projet compte pour moi" /></Labeled>
-              <Button type="submit" className="w-full" disabled={!n.name.trim() || !parseEurosInput(n.target)}>Créer le projet {Math.min(slot, state.savingsProjects.length) + 1}</Button>
+              <Button type="submit" className="w-full" disabled={!n.name.trim() || !parseEurosInput(n.target)}>Créer le projet {state.savingsProjects.length + 1}</Button>
             </form>
           </Card>
         )
@@ -245,7 +253,7 @@ function EpargnePage({ state, report: r, today, dispatch, toast, slot, setSlot }
           <Card title={<span className="etiquette">Pourquoi ce projet compte pour moi</span>}>
             <textarea className={cx(inputCls, "h-24 py-2")} key={p.id + "w"} defaultValue={p.why} onBlur={(e) => e.target.value !== p.why && patch({ why: e.target.value.trim() })} aria-label="Pourquoi ce projet compte pour moi" />
           </Card>
-          <ConfirmButton small danger className="w-full" confirmLabel="Supprimer définitivement ?" onConfirm={() => dispatch({ type: "remove", collection: "savingsProjects", id: p.id })}>Supprimer ce projet</ConfirmButton>
+          <ConfirmButton small danger className="w-full" confirmLabel="Supprimer définitivement ?" onConfirm={() => { dispatch({ type: "remove", collection: "savingsProjects", id: p.id }); setSlot(Math.max(0, slot - 1)); }}>Supprimer ce projet</ConfirmButton>
         </>
       )}
     </div>

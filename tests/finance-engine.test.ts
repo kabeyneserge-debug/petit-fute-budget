@@ -8,6 +8,7 @@ import { toolCallsToActions, describeActions } from "@/lib/agent-tools";
 import { parseFrench } from "@/lib/local-parser";
 import { createExampleState } from "@/lib/demo-data";
 import type { BudgetState, Debt } from "@/lib/types";
+import type { BudgetAction } from "@/lib/actions";
 
 const TODAY = "2026-12-14";
 const M = "2026-12";
@@ -358,5 +359,25 @@ describe("Menu principal (écran d'ouverture)", () => {
     expect(m.revenus).toBe(150000);
     expect(m.depensesFixes.fixes).toBe(30000);
     expect(m.resteAVivre).toBe(150000 - m.depensesFixes.total - m.dettes.mensualites);
+  });
+});
+
+describe("Projets d'épargne : plus de limite à 4", () => {
+  it("on peut créer 7 projets, tous comptés dans l'épargne et la répartition", () => {
+    let s = createEmptyState();
+    const names = ["Caution appart", "Canapé", "Billet avion", "Visa Cameroun", "Permis", "Mariage", "Ordinateur"];
+    s = applyActions(s, names.map((name, i) => ({ type: "upsert", collection: "savingsProjects", item: { id: `p${i}`, name, target: 100000, targetDate: "2027-12-01", why: "", contributions: [] } })) as BudgetAction[]);
+    s = applyActions(s, [{ type: "contribute", target: "project:p6", amount: 5000, date: TODAY }, { type: "set_allocation", month: M, target: { kind: "project", id: "p5" }, amount: 2000 }] as BudgetAction[]);
+    const r = computeMonth(s, M, TODAY);
+    expect(r.projects).toHaveLength(7);
+    expect(r.projects.find((p) => p.id === "p6")?.saved).toBe(5000);
+    expect(r.projects.find((p) => p.id === "p5")?.allocation).toBe(2000);
+    expect(mainMenu(r).epargne.projets).toBe(5000);
+  });
+  it("l'assistant IA accepte un 5ᵉ projet", () => {
+    let s = createEmptyState();
+    s = applyActions(s, [0, 1, 2, 3].map((i) => ({ type: "upsert", collection: "savingsProjects", item: { id: `q${i}`, name: `Projet ${i}`, target: 10000, targetDate: null, why: "", contributions: [] } })) as BudgetAction[]);
+    const { actions } = toolCallsToActions([{ name: "add_savings_project", input: { name: "Vacances au bled", target: 150000 } }], s, TODAY);
+    expect(actions.some((a) => a.type === "upsert" && a.collection === "savingsProjects")).toBe(true);
   });
 });

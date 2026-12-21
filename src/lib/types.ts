@@ -273,4 +273,5 @@ export const SINGLETON_TABLES = {
 
 export type SingletonKey = keyof typeof SINGLETON_TABLES;
 
-export const MAX_SAVINGS_PROJECTS = 4;
+/** Projets d'épargne : autant qu'on veut (limite haute de sécurité seulement) */
+export const MAX_SAVINGS_PROJECTS = 50;
