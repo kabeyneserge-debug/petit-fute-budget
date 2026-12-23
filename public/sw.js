@@ -4,7 +4,7 @@
  * pour /api ni pour Supabase (données personnelles).
  * v5 : seules les réponses correctes (200) sont gardées — un fichier manquant
  * pendant une mise à jour ne peut plus bloquer l'app au démarrage. */
-const VERSION = "pfb-v5";
+const VERSION = "pfb-v6";
 const BASE = new URL(self.registration.scope).pathname; // ex. « / » ou « /petit-fute-budget/ »
 const SHELL = [BASE, BASE + "manifest.json", BASE + "icons/icon-192.png", BASE + "icons/icon-512.png", BASE + "icons/apple-touch-icon.png"];
 

@@ -5,36 +5,14 @@
  * Chaque carte ouvre sa page, qui garde exactement la même couleur.
  */
 import { useMemo, type ReactNode } from "react";
-import { addMonths, formatEUR, mainMenu, monthLabel, monthNumber, type MainMenu as Menu } from "@/lib/finance-engine";
+import { addMonths, mainMenu, monthLabel, monthNumber } from "@/lib/finance-engine";
+import { cardContent, money } from "@/lib/menu-cards";
 import type { Route } from "@/lib/routes";
 import { MONTH_THEMES, PAGE_THEME, THEMES, UNIVERSES, usePageTheme, type ThemeName, type UniverseKey } from "@/lib/themes";
 import { cx, Icon, Quote } from "../ui";
 import type { ViewProps } from "./shared";
 
-export function money(v: number) {
-  return `${v < 0 ? "− " : ""}${formatEUR(Math.abs(v))}`;
-}
-
-/** Montant et ligne d'explication de chaque carte */
-export function cardContent(key: UniverseKey, m: Menu): { amount: number; sub?: string } {
-  switch (key) {
-    case "revenus":
-      return { amount: m.revenus, sub: m.isForecast ? "prévision : dernier salaire" : m.revenus === 0 ? "touche pour saisir ton salaire" : undefined };
-    case "fixes":
-      return { amount: m.depensesFixes.total, sub: `fixes + annuel ÷ 12 + cadeaux ÷ 12${m.depensesFixes.prevues > 0 ? " + prévus" : ""}` };
-    case "variables":
-      return { amount: m.depensesVariables.prevu, sub: `dépensé : ${money(m.depensesVariables.depense)}` };
-    case "epargne":
-      return { amount: m.epargne.total };
-    case "dettes":
-      return { amount: m.dettes.restant, sub: `${money(m.dettes.mensualites)} / mois` };
-    case "reste":
-      return {
-        amount: m.resteAVivre,
-        sub: m.isForecast ? "prévision" : m.depensesVariables.depense > 0 ? `encore dispo : ${money(m.encoreDisponible)}` : undefined,
-      };
-  }
-}
+export { cardContent, money } from "@/lib/menu-cards";
 
 /** Style commun « carte du menu » : fond pastel, bordure nette, arête 3D */
 export function carteStyle(key: ThemeName) {
@@ -83,6 +61,7 @@ export default function MainMenu(props: ViewProps & { open: (r: Route) => void; 
     { label: "Mon point de départ", theme: PAGE_THEME.depart, route: { view: "depart" } },
     { label: "Mes 4 objectifs", theme: PAGE_THEME.objectifs, route: { view: "objectifs" } },
     { label: `Suivi du mois n° ${n}`, theme: MONTH_THEMES[n - 1], route: { view: "bilan", tab: "suivi" } },
+    { label: "Relevé PDF du mois", theme: PAGE_THEME.releve, route: { view: "bilan", tab: "releve" } },
     { label: "Calendrier", theme: PAGE_THEME.calendrier, route: { view: "reste", tab: "calendrier" } },
     { label: pending ? `Avant d'acheter… · ${pending}` : "Avant d'acheter…", theme: PAGE_THEME.envies, route: { view: "epargne", tab: "envies" } },
     { label: "Défi des 100 cases", theme: PAGE_THEME.defi, route: { view: "epargne", tab: "defi" } },
@@ -98,6 +77,17 @@ export default function MainMenu(props: ViewProps & { open: (r: Route) => void; 
       <nav aria-label="Menu principal" className="grid grid-cols-2 gap-x-3.5 gap-y-3">
         {UNIVERSES.map((u) => <MenuCard key={u.key} k={u.key} title={u.title} content={cardContent(u.key, m)} onOpen={() => open({ view: u.key })} />)}
       </nav>
+
+      {/* Chaque début de mois : le relevé du mois écoulé est prêt */}
+      {Number(today.slice(8, 10)) <= 10 && month === today.slice(0, 7) && state.expenses.some((e) => e.date.startsWith(addMonths(month, -1))) && (
+        <button onClick={() => { setMonth(addMonths(month, -1)); open({ view: "bilan", tab: "releve" }); }}
+          className="flex w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left active:scale-[0.99]"
+          style={{ background: THEMES.bleu.panel, borderColor: THEMES.bleu.accent, color: THEMES.bleu.dark }}>
+          <Icon name="file" className="h-6 w-6 shrink-0" />
+          <span className="min-w-0 flex-1 text-[13.5px] leading-snug"><b>Ton relevé de {monthLabel(addMonths(month, -1), false)} est prêt</b><br />Télécharge-le, imprime-le ou envoie-le en PDF.</span>
+          <Icon name="right" className="h-4 w-4 shrink-0" />
+        </button>
+      )}
 
       {r.alerts.length > 0 && (
         <div className="space-y-2">

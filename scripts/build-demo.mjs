@@ -18,6 +18,8 @@ mkdirSync(out, { recursive: true });
 const js = await build({
   entryPoints: [path.join(root, "scripts/demo-entry.tsx")],
   bundle: true, minify: true, write: false, format: "iife", target: "es2020", jsx: "automatic",
+  // jsPDF : ces modules ne servent qu’à doc.html(), jamais utilisé ici
+  external: ["html2canvas", "dompurify", "canvg"],
   alias: { "@supabase/supabase-js": path.join(root, "scripts/supabase-stub.ts") },
   tsconfig: path.join(root, "tsconfig.json"),
   define: {

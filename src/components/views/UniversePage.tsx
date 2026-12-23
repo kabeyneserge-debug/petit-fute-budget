@@ -222,6 +222,9 @@ export default function UniversePage(props: ViewProps & {
           <>
             <PageHeader title="Suivi des dépenses" subtitle="Chaque dépense notée, chaque euro retrouvé" />
             <ExpenseTracker {...view} title="Mes dépenses du mois" />
+            <Button variant="soft" className="w-full" onClick={() => open({ view: "bilan", tab: "releve" })}>
+              <Icon name="file" className="h-4 w-4" /> Relevé PDF des dépenses du mois
+            </Button>
           </>
         )}
         {u === "variables" && tab === "courses" && <CoursesPage {...view} />}

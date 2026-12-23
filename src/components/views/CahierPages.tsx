@@ -406,7 +406,7 @@ export function DettesPage({ state, report: r, month, dispatch }: ViewProps) {
 /* ================================================================== */
 /* Suivi mensuel : Mois n° 1 à 12 & Suivi des dépenses                  */
 /* ================================================================== */
-export function SuiviMensuelPage(props: ViewProps) {
+export function SuiviMensuelPage(props: ViewProps & { onOpenReleve?: () => void }) {
   const { state, report: r, month, setMonth, today, dispatch } = props;
   const n = monthNumber(state, month);
   const mb = state.months.find((m) => m.month === month);
@@ -475,6 +475,9 @@ export function SuiviMensuelPage(props: ViewProps) {
           placeholder="Ce qui a bien marché, ce que j'ajuste le mois prochain…" aria-label="Bilan du mois" />
         <button className="mt-2 text-[12px] font-semibold text-sauge-fonce" onClick={() => setMonth(addMonths(month, 1))}>Préparer le mois suivant →</button>
       </Card>
+      {props.onOpenReleve && (
+        <Button className="w-full" onClick={props.onOpenReleve}><Icon name="file" className="h-4 w-4" /> Relevé PDF de ce mois</Button>
+      )}
     </div>
   );
 }

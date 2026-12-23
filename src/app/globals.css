@@ -77,3 +77,13 @@ h1, h2, h3, .titre { font-family: var(--font-titre); }
   html.impression-carte [data-imprimer], html.impression-carte [data-imprimer] * { visibility: visible !important; }
   html.impression-carte [data-imprimer] { position: absolute; left: 0; top: 0; width: 95mm; border: 1px solid #999 !important; }
 }
+
+/* Relevé du mois : à l'impression, seul le relevé sort (A4, couleurs gardées) */
+#releve-impression { display: none; }
+@media print {
+  html.impression-releve, html.impression-releve body { background: #fff !important; }
+  html.impression-releve body > *:not(#releve-impression) { display: none !important; }
+  html.impression-releve #releve-impression { display: block !important; }
+  #releve-impression, #releve-impression * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #releve-impression tr { break-inside: avoid; }
+}

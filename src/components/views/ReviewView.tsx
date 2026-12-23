@@ -10,11 +10,13 @@ import { withBase } from "@/lib/base-path";
 import { MONTH_THEMES, PAGE_THEME, usePageTheme, type ThemeName } from "@/lib/themes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import GerantePage from "./GerantePage";
+import RelevePage from "./RelevePage";
 
-type Tab = "suivi" | "annee" | "victoires" | "notes" | "ia" | "compte" | "gerante";
+type Tab = "suivi" | "releve" | "annee" | "victoires" | "notes" | "ia" | "compte" | "gerante";
 
 const PAGES: { key: Tab; label: string; theme: ThemeName }[] = [
   { key: "suivi", label: "Suivi mensuel", theme: "rose" },
+  { key: "releve", label: "Relevé PDF", theme: PAGE_THEME.releve },
   { key: "annee", label: "Mon bilan de l'année", theme: PAGE_THEME.annee },
   { key: "victoires", label: "Mes victoires financières", theme: PAGE_THEME.victoires },
   { key: "notes", label: "Notes", theme: PAGE_THEME.notes },
@@ -58,7 +60,8 @@ export default function ReviewView(props: ViewProps & {
     <div className="space-y-4">
       <CahierTabs value={tab} onChange={(t) => { setTab(t); window.scrollTo({ top: 0 }); }}
         pages={pages.map((p) => (p.key === "suivi" ? { ...p, label: `Mois n° ${monthNumber(props.state, props.month)}`, theme: monthTheme } : p))} />
-      {tab === "suivi" && <SuiviMensuelPage {...props} />}
+      {tab === "suivi" && <SuiviMensuelPage {...props} onOpenReleve={() => setTab("releve")} />}
+      {tab === "releve" && <RelevePage {...props} />}
       {tab === "annee" && <Year {...props} />}
       {tab === "victoires" && <Victories {...props} />}
       {tab === "notes" && <Notes {...props} />}

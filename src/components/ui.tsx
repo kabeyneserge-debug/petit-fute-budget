@@ -36,6 +36,9 @@ const PATHS: Record<string, string> = {
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
   undo: "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",
   send: "M4 12l16-8-6 16-2-7z",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
+  file: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
   trophy: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M12 13v4M8 20h8",
   print: "M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z",
 };

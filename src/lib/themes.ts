@@ -79,6 +79,7 @@ export const PAGE_THEME = {
   menu: "creme",
   depart: "jaune",          // p.2  Mon point de départ
   objectifs: "peche",       // p.3  Comment utiliser ce cahier & Mes 4 objectifs
+  releve: "bleu",           // Mon relevé du mois (PDF)
   // Pages rattachées aux cartes du menu (même couleur que la carte)
   fixes: "fixes",
   annuelles: "fixes",

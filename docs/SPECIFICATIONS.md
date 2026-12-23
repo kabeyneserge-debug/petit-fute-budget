@@ -388,3 +388,24 @@ Tests :
 - Tous les projets sont pris en compte partout : épargne actuelle, répartition, calendrier, bilan et assistant IA.
 - La seule limite est un garde-fou de 50 projets. Côté Supabase, `migrations/20261221_projets_illimites.sql` remplace l'ancienne limite de 4, déjà corrigée dans `schema.sql`.
 - Aucune migration de données : les projets déjà saisis restent en place (40 tests).
+
+## 13. v2.4 : relevé PDF du mois (23/12/2026)
+- **Mon relevé du mois** (onglet « Relevé PDF » dans Bilan & Règles IA) est disponible pour **n'importe quel mois, à tout moment** : on change de mois avec les flèches.
+- **Accès** :
+  - le lien « Relevé PDF du mois » sur le menu ;
+  - le bouton « Relevé PDF de ce mois » en bas du suivi mensuel ;
+  - le bouton « Relevé PDF des dépenses du mois » dans Dépenses variables ;
+  - un rappel sur le menu du 1ᵉʳ au 10 de chaque mois : « Ton relevé de … est prêt ».
+- **4 options** :
+  1. **Télécharger le PDF**, rangé dans les fichiers du téléphone sous le nom `Releve-Petit-Fute-Budget-AAAA-MM.pdf`.
+  2. **Envoyer…** : la feuille de partage du téléphone, avec le PDF joint (WhatsApp, SMS, Gmail, Drive…).
+  3. **Envoyer par e-mail** : le PDF en pièce jointe. Sur un ordinateur sans partage de fichiers, le PDF est téléchargé et un e-mail prérempli s'ouvre.
+  4. **Imprimer** : seul le relevé sort, en A4 et en couleurs. Sur téléphone, le même écran propose « Enregistrer en PDF ».
+- **Contenu**, avec les couleurs des cartes du menu :
+  - la photo du mois (les 6 cartes), le bilan du mois et le calcul du reste à vivre ;
+  - les revenus, les dépenses fixes et abonnements (payé oui/non), les dépenses annuelles ÷ 12, les cadeaux ÷ 12, les factures et achats prévus, les dettes ;
+  - **toutes les dépenses notées** (date, description, catégorie, montant), les dépenses par catégorie et les enveloppes ;
+  - l'épargne du mois, la petite victoire et le bilan écrit.
+- Le PDF est fabriqué **dans le téléphone** avec jsPDF, chargé seulement à la demande. Aucune donnée n'est envoyée à un serveur.
+- Fichiers ajoutés : `src/lib/monthly-statement.ts` (données, fonction pure et testée), `src/lib/monthly-pdf.ts` (PDF), `src/components/views/RelevePage.tsx` (page, aperçu, impression) et `src/lib/menu-cards.ts`.
+- Tests : 46 tests unitaires, plus un essai complet dans le navigateur : téléchargement, partage, e-mail, impression et rappel du début de mois.
