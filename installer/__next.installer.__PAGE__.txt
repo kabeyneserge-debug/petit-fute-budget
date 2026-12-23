@@ -1,0 +1,27 @@
+2:"$Sreact.fragment"
+3:"/petit-fute-budget/_next/static/chunks/12zzghlqdi8c5.js"
+4:I[39756,["$3"],"default"]
+5:I[37457,["$3"],"default"]
+a:"/petit-fute-budget/_next/static/chunks/07nr9r3k-_d3l.js"
+b:"/petit-fute-budget/_next/static/chunks/3xti92kcdh7mr.js"
+c:I[90752,["$3","$a","$b"],"default"]
+d:I[97367,["$3"],"OutletBoundary"]
+e:"$Sreact.suspense"
+11:"ViewportBoundary"
+12:I[97367,["$3"],"$11"]
+13:"MetadataBoundary"
+14:I[97367,["$3"],"$13"]
+15:I[27201,["$3"],"IconMark"]
+7:X
+7:C
+8:X
+9:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$2","c",{"children":[["$","$Lc",null,{}],[["$","script","script-0",{"src":"/petit-fute-budget/_next/static/chunks/07nr9r3k-_d3l.js","async":true}],["$","script","script-1",{"src":"/petit-fute-budget/_next/static/chunks/3xti92kcdh7mr.js","async":true}]],["$","$Ld",null,{"children":["$","$e",null,{"name":"Next.MetadataOutlet","children":"$@f"}]}]]}],"p":"$@10","v":null,"s":"$8"}}]]
+1:[["children",{"s":"installer","h":64,"d":{"r":["$","$2","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}]}]]}],"p":"$@6","v":"$7","s":"$8"},"c":"$Q9"}]]
+0:{"t":{"t":{"s":"","h":16,"c":"$Q1"},"h":{"r":["$","$2","h",{"children":[null,["$","$L12",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#F7F2E7"}]]}],["$","$L14",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$e",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Installer Petit Futé Budget sur ton téléphone"}],["$","meta","1",{"name":"description","content":"Scanne le QR code puis suis les étapes pour installer Petit Futé Budget sur iPhone ou Android, sans App Store."}],["$","meta","2",{"name":"application-name","content":"Petit Futé Budget"}],["$","link","3",{"rel":"manifest","href":"/petit-fute-budget/manifest.json"}],["$","meta","4",{"name":"format-detection","content":"telephone=no"}],["$","meta","5",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","6",{"name":"apple-mobile-web-app-title","content":"Petit Futé"}],["$","meta","7",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}],["$","link","8",{"rel":"icon","href":"/petit-fute-budget/icons/favicon-32.png","sizes":"32x32"}],["$","link","9",{"rel":"icon","href":"/petit-fute-budget/icons/icon.svg","type":"image/svg+xml"}],["$","link","10",{"rel":"apple-touch-icon","href":"/petit-fute-budget/icons/apple-touch-icon.png","sizes":"180x180"}],["$","$L15","11",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@16","v":null,"s":"$8"}},"u":"$@17","b":"aSQziPA6JM5oVhAfBmHF4"}
+f:null
+17:true
+8:300
+8:C
+6:"$undefined"
+16:"$undefined"
+10:"$undefined"

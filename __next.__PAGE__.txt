@@ -1,0 +1,23 @@
+2:"$Sreact.fragment"
+3:"/petit-fute-budget/_next/static/chunks/12zzghlqdi8c5.js"
+4:"/petit-fute-budget/_next/static/chunks/3xgv2t64wc4pd.js"
+5:"/petit-fute-budget/_next/static/chunks/0bt_eotdxgdgi.js"
+6:"/petit-fute-budget/_next/static/chunks/0231td4if_g7t.js"
+7:"/petit-fute-budget/_next/static/chunks/3xti92kcdh7mr.js"
+8:I[11664,["$3","$4","$5","$6","$7"],"default"]
+9:I[97367,["$3"],"OutletBoundary"]
+a:"$Sreact.suspense"
+e:"ViewportBoundary"
+f:I[97367,["$3"],"$e"]
+10:"MetadataBoundary"
+11:I[97367,["$3"],"$10"]
+12:I[27201,["$3"],"IconMark"]
+d:X
+1:[["children",{"s":"__PAGE__","h":128,"d":{"r":["$","$2","c",{"children":[["$","$L8",null,{}],[["$","script","script-0",{"src":"/petit-fute-budget/_next/static/chunks/3xgv2t64wc4pd.js","async":true}],["$","script","script-1",{"src":"/petit-fute-budget/_next/static/chunks/0bt_eotdxgdgi.js","async":true}],["$","script","script-2",{"src":"/petit-fute-budget/_next/static/chunks/0231td4if_g7t.js","async":true}],["$","script","script-3",{"src":"/petit-fute-budget/_next/static/chunks/3xti92kcdh7mr.js","async":true}]],["$","$L9",null,{"children":["$","$a",null,{"name":"Next.MetadataOutlet","children":"$@b"}]}]]}],"p":"$@c","v":null,"s":"$d"}}]]
+0:{"t":{"t":{"s":"","h":16,"c":"$Q1"},"h":{"r":["$","$2","h",{"children":[null,["$","$Lf",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#F7F2E7"}]]}],["$","$L11",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$a",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Petit Futé Budget — Ton assistant budget & achats"}],["$","meta","1",{"name":"description","content":"Pas de jugement : juste une photo de ta situation aujourd'hui. Un budget n'est pas une prison, c'est une carte pour aller où tu veux."}],["$","meta","2",{"name":"application-name","content":"Petit Futé Budget"}],["$","link","3",{"rel":"manifest","href":"/petit-fute-budget/manifest.json"}],["$","meta","4",{"name":"format-detection","content":"telephone=no"}],["$","meta","5",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","6",{"name":"apple-mobile-web-app-title","content":"Petit Futé"}],["$","meta","7",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}],["$","link","8",{"rel":"icon","href":"/petit-fute-budget/icons/favicon-32.png","sizes":"32x32"}],["$","link","9",{"rel":"icon","href":"/petit-fute-budget/icons/icon.svg","type":"image/svg+xml"}],["$","link","10",{"rel":"apple-touch-icon","href":"/petit-fute-budget/icons/apple-touch-icon.png","sizes":"180x180"}],["$","$L12","11",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@13","v":null,"s":"$d"}},"u":"$@14","b":"aSQziPA6JM5oVhAfBmHF4"}
+b:null
+14:true
+d:300
+d:C
+13:"$undefined"
+c:"$undefined"
