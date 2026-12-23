@@ -409,3 +409,22 @@ Tests :
 - Le PDF est fabriqué **dans le téléphone** avec jsPDF, chargé seulement à la demande. Aucune donnée n'est envoyée à un serveur.
 - Fichiers ajoutés : `src/lib/monthly-statement.ts` (données, fonction pure et testée), `src/lib/monthly-pdf.ts` (PDF), `src/components/views/RelevePage.tsx` (page, aperçu, impression) et `src/lib/menu-cards.ts`.
 - Tests : 46 tests unitaires, plus un essai complet dans le navigateur : téléchargement, partage, e-mail, impression et rappel du début de mois.
+
+## 14. v2.5 : QR codes uniques par téléphone, sans compte (23/12/2026)
+- **Serveur** : projet Supabase `petit-fute-budget` (Paris, gratuit, réf. `skstoumfxbqmlxngxuof`). Il contient :
+  - les tables `pfb_*` et les fonctions SQL `pfb_*` (`migrations/20261223_codes_par_telephone.sql`) ;
+  - la fonction Edge `pfb-licence` (`supabase/functions/pfb-licence`).
+  Les tables et fonctions ne sont pas exposées à Internet : seule la fonction Edge les appelle, avec la clé service.
+- **Principe** : chaque téléphone a un identifiant aléatoire, gardé dans l'app. Un code `PFB-XXXX-XXXX` ne s'active qu'**une fois, sur un seul téléphone**. Le même code sur un autre téléphone est refusé. Au-delà de 10 essais ratés, le téléphone est bloqué pendant une heure. **Les budgets restent dans les téléphones.**
+- **iPhone** : l'app installée ne partage pas la mémoire de Safari. Le code peut donc passer **une fois** de Safari à l'app installée, dans les 7 jours.
+- **Téléphones qui utilisaient déjà l'app** (budget enregistré avant cette mise à jour) : ils gardent leur accès sans code.
+- **Gérante** : elle ouvre une fois son lien « clé gérante » (`?gerante=…`), ou tape sa clé dans Bilan → Compte → Accès gérante, sur 3 appareils au maximum. L'**Espace gérante** apparaît alors sur son menu. Elle peut :
+  - créer un QR code par personne (nom, contact, note) ;
+  - le partager, le copier ou l'imprimer, avec le tutoriel d'installation sous le QR ;
+  - voir qui l'a activé (type d'appareil, date, dernière ouverture) ;
+  - désactiver, réactiver ou libérer un code.
+- Nouvelle clé gérante (si besoin), à exécuter dans le SQL Editor :
+  `insert into public.pfb_admin_keys(key_hash, label) values (encode(sha256(convert_to('GERANTEXXXXXXXXXXXXXXXX','UTF8')),'hex'), 'Prénom');`
+- Planche de codes sans nom, créée par le développeur :
+  `insert into public.pfb_codes(code, buyer_name, note, created_by) select public.pfb_nouveau_code(), 'Carte ' || lpad(n::text, 2, '0'), 'Planche du …', 'développeur' from generate_series(1, 10) n;`
+- Tests : scénarios SQL (activation unique, transfert iPhone, refus, désactivation, droits) et parcours complet dans le navigateur (8 scénarios).

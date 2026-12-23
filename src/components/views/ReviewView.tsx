@@ -8,8 +8,7 @@ import { CahierTabs, type ViewProps } from "./shared";
 import { SuiviMensuelPage } from "./CahierPages";
 import { withBase } from "@/lib/base-path";
 import { MONTH_THEMES, PAGE_THEME, usePageTheme, type ThemeName } from "@/lib/themes";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import GerantePage from "./GerantePage";
+import GerantePage, { type GeranteApi } from "./GerantePage";
 import RelevePage from "./RelevePage";
 
 type Tab = "suivi" | "releve" | "annee" | "victoires" | "notes" | "ia" | "compte" | "gerante";
@@ -41,11 +40,12 @@ export interface AccountProps {
   onEnableNotifications: () => void;
   /** Espace gérante (codes d'accès) : lien affiché pour la gérante, ou en mode local pour le présenter */
   onOpenGerante?: () => void;
+  geranteActive?: boolean;
 }
 
 export default function ReviewView(props: ViewProps & {
   account: AccountProps; initialTab?: string; onTabChange?: (t: Tab) => void;
-  gerante?: { supabase: SupabaseClient | null; isAdmin: boolean };
+  gerante?: { api: GeranteApi | null; isAdmin: boolean; onClaimKey?: (key: string) => Promise<string | null> };
 }) {
   // L'onglet « Espace gérante » n'apparaît que pour la gérante (ou quand on l'ouvre depuis Compte en mode local)
   const pages = props.gerante?.isAdmin || props.initialTab === "gerante" ? [...PAGES, GERANTE_PAGE] : PAGES;
@@ -67,7 +67,7 @@ export default function ReviewView(props: ViewProps & {
       {tab === "notes" && <Notes {...props} />}
       {tab === "ia" && <Rules {...props} />}
       {tab === "compte" && <Account {...props.account} />}
-      {tab === "gerante" && <GerantePage supabase={props.gerante?.supabase ?? null} isAdmin={Boolean(props.gerante?.isAdmin)} toast={props.toast} />}
+      {tab === "gerante" && <GerantePage api={props.gerante?.api ?? null} isAdmin={Boolean(props.gerante?.isAdmin)} onClaimKey={props.gerante?.onClaimKey} toast={props.toast} />}
     </div>
   );
 }
@@ -273,8 +273,8 @@ function Account(a: AccountProps) {
       </Card>
 
       {a.onOpenGerante && (
-        <Card title="Espace gérante" subtitle="Vendre l'app avec un QR code unique par personne, qui ne s'active qu'une seule fois.">
-          <Button className="w-full" onClick={a.onOpenGerante}><Icon name="target" className="h-4 w-4" /> Ouvrir l&apos;espace gérante</Button>
+        <Card title="Espace gérante" subtitle={a.geranteActive ? "Créer, envoyer et suivre les QR codes uniques : un par personne, activable une seule fois." : "Réservé à la gérante, avec sa clé gérante."}>
+          <Button className="w-full" variant={a.geranteActive ? "primary" : "soft"} onClick={a.onOpenGerante}><Icon name="target" className="h-4 w-4" /> {a.geranteActive ? "Ouvrir l'espace gérante" : "Accès gérante"}</Button>
         </Card>
       )}
 

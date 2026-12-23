@@ -6,9 +6,8 @@
  * - suivre qui l'a activé et quand ; désactiver, réactiver ou libérer un code.
  * Seule une gérante voit cette page (vérifié par le serveur, pas seulement par l'écran).
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { codeLink, codeState, createCode, listCodes, updateCode, type AccessCode, type CodeState } from "@/lib/access";
+import { codeLink, codeState, type AccessCode, type CodeState } from "@/lib/access";
 import { usePageTheme } from "@/lib/themes";
 import { QrCode } from "../InstallGuide";
 import { Badge, Button, Card, ConfirmButton, cx, Empty, Icon, inputCls, PageHeader } from "../ui";
@@ -22,18 +21,38 @@ function when(iso: string | null) {
   return `${d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
-function shareText(c: AccessCode) {
+/** Ce que l'espace gérante sait faire, quel que soit le serveur (comptes ou QR codes par téléphone) */
+export interface GeranteApi {
+  mode: "compte" | "telephone";
+  list: () => Promise<AccessCode[]>;
+  create: (input: { name: string; contact: string; note: string }) => Promise<AccessCode>;
+  update: (id: string, action: "desactiver" | "reactiver" | "liberer") => Promise<AccessCode>;
+}
+
+/** Le tutoriel d'installation, sous chaque QR code */
+export function installSteps(mode: GeranteApi["mode"], code: string): string[] {
+  return mode === "compte"
+    ? ["Scanne ce QR code avec l'appareil photo et touche le lien", "Crée ton compte avec ton e-mail : le code s'active tout seul", "Installe l'app sur ton écran d'accueil"]
+    : [
+        "Scanne ce QR code avec l'appareil photo, puis touche le lien : l'app s'ouvre et ton accès s'active tout seul",
+        "Android : touche ⋮ en haut à droite, puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »)",
+        "iPhone : dans Safari, touche Partager (carré avec une flèche), puis « Sur l'écran d'accueil » et « Ajouter »",
+        `Ouvre Petit Futé Budget depuis ton écran d'accueil. Sur iPhone, s'il te demande ton code, tape ${code}`,
+      ];
+}
+
+function shareText(c: AccessCode, mode: GeranteApi["mode"]) {
   return `Bonjour ${c.buyer_name} ! Voici ton accès personnel à Petit Futé Budget, ton assistant budget & achats.\n\n` +
-    `1. Ouvre ce lien (ou scanne le QR code) : ${codeLink(c.code)}\n2. Crée ton compte avec ton e-mail\n3. Installe l'app sur ton écran d'accueil\n\n` +
-    `Ton code : ${c.code}\nIl ne s'active qu'une seule fois, sur ton compte : garde-le pour toi.`;
+    `Ton lien : ${codeLink(c.code)}\n\n` + installSteps(mode, c.code).map((t, i) => `${i + 1}. ${t}`).join("\n") +
+    `\n\nTon code : ${c.code}\nIl ne s'active qu'une seule fois, sur un seul téléphone : garde-le pour toi.`;
 }
 
 /** Carte d'accès : QR code + code + mode d'emploi (aussi la version imprimée) */
-function AccessCard({ c, toast }: { c: AccessCode; toast: (m: string) => void }) {
+function AccessCard({ c, toast, mode }: { c: AccessCode; toast: (m: string) => void; mode: GeranteApi["mode"] }) {
   const link = codeLink(c.code);
   const ref = useRef<HTMLDivElement>(null);
   const share = async () => {
-    const text = shareText(c);
+    const text = shareText(c, mode);
     if (navigator.share) { try { await navigator.share({ title: "Ton accès Petit Futé Budget", text }); return; } catch { return; } }
     await navigator.clipboard?.writeText(text).then(() => toast("Message copié : colle-le dans un SMS ou WhatsApp."), () => toast("Copie impossible ici."));
   };
@@ -52,12 +71,10 @@ function AccessCard({ c, toast }: { c: AccessCode; toast: (m: string) => void })
         <p className="titre mt-1 text-[18px] font-semibold text-foret">{c.buyer_name}</p>
         <QrCode value={link} size={200} className="mx-auto mt-3" />
         <p className="num mt-3 text-[22px] font-bold tracking-[0.08em] text-foret">{c.code}</p>
-        <ol className="mx-auto mt-3 max-w-[300px] space-y-1 text-left text-[13px] text-foret">
-          <li>1. Scanne ce QR code avec l&apos;appareil photo</li>
-          <li>2. Crée ton compte avec ton e-mail</li>
-          <li>3. Installe l&apos;app sur ton écran d&apos;accueil</li>
+        <ol className="mx-auto mt-3 max-w-[320px] space-y-1.5 text-left text-[12.5px] leading-snug text-foret">
+          {installSteps(mode, c.code).map((t, i) => <li key={i}><b>{i + 1}.</b> {t}</li>)}
         </ol>
-        <p className="mt-3 rounded-xl bg-panel px-3 py-2 text-[12px] font-semibold text-sauge-fonce">Code personnel : il ne s&apos;active qu&apos;une seule fois, sur ton compte.</p>
+        <p className="mt-3 rounded-xl bg-panel px-3 py-2 text-[12px] font-semibold text-sauge-fonce">Code personnel : il ne s&apos;active qu&apos;une seule fois, sur un seul téléphone.</p>
       </div>
       <div className="grid grid-cols-3 gap-2 print:hidden">
         <Button onClick={share}><Icon name="spark" className="h-4 w-4" /> Partager</Button>
@@ -68,7 +85,11 @@ function AccessCard({ c, toast }: { c: AccessCode; toast: (m: string) => void })
   );
 }
 
-export default function GerantePage({ supabase, isAdmin, toast }: { supabase: SupabaseClient | null; isAdmin: boolean; toast: (m: string) => void }) {
+export default function GerantePage({ api, isAdmin, toast, onClaimKey }: {
+  api: GeranteApi | null; isAdmin: boolean; toast: (m: string) => void;
+  /** Mode QR codes par téléphone : la gérante tape sa clé ici si elle n'a pas ouvert son lien */
+  onClaimKey?: (key: string) => Promise<string | null>;
+}) {
   usePageTheme("turquoise");
   const [codes, setCodes] = useState<AccessCode[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,9 +103,9 @@ export default function GerantePage({ supabase, isAdmin, toast }: { supabase: Su
   const [openId, setOpenId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!supabase || !isAdmin) return;
-    try { setCodes(await listCodes(supabase)); setError(null); } catch (e) { setError((e as Error).message); }
-  }, [supabase, isAdmin]);
+    if (!api || !isAdmin) return;
+    try { setCodes(await api.list()); setError(null); } catch (e) { setError((e as Error).message); }
+  }, [api, isAdmin]);
   useEffect(() => { refresh(); }, [refresh]);
 
   const stats = useMemo(() => {
@@ -99,7 +120,7 @@ export default function GerantePage({ supabase, isAdmin, toast }: { supabase: Su
       && (!q || [c.buyer_name, c.buyer_contact, c.note, c.code, c.redeemed_email ?? ""].some((v) => v.toLowerCase().includes(q))));
   }, [codes, filter, query]);
 
-  if (!supabase || !isAdmin) {
+  if (!api || !isAdmin) {
     return (
       <div className="space-y-4">
         <PageHeader title="Espace gérante" subtitle="Un QR code unique par personne, qui ne s'active qu'une seule fois" />
@@ -114,9 +135,10 @@ export default function GerantePage({ supabase, isAdmin, toast }: { supabase: Su
             ))}
           </ul>
         </Card>
-        <Card title={<span className="etiquette">{supabase ? "Accès réservé" : "À activer"}</span>}>
+        {onClaimKey && <ClaimKeyCard onClaimKey={onClaimKey} />}
+        <Card title={<span className="etiquette">{api ? "Accès réservé" : "À activer"}</span>}>
           <p className="text-[14px] leading-relaxed text-foret">
-            {supabase
+            {api
               ? "Cet espace est réservé à la gérante. Ouvre une fois ton lien « clé gérante » sur ce téléphone pour l'activer."
               : "Les QR codes uniques ont besoin des comptes en ligne : c'est le serveur qui vérifie qu'un code ne sert qu'une fois. Dès qu'ils sont activés, Justine ouvre son lien « clé gérante » une seule fois, et cet espace s'ouvre dans son app."}
           </p>
@@ -129,7 +151,7 @@ export default function GerantePage({ supabase, isAdmin, toast }: { supabase: Su
     if (!name.trim()) { toast("Indique le nom de la personne."); return; }
     setBusy(true);
     try {
-      const c = await createCode(supabase, { name: name.trim(), contact: contact.trim(), note: note.trim() });
+      const c = await api.create({ name: name.trim(), contact: contact.trim(), note: note.trim() });
       setCreated(c); setName(""); setContact(""); setNote("");
       setCodes((l) => [c, ...(l ?? [])]);
       toast(`QR code créé pour ${c.buyer_name}.`);
@@ -139,7 +161,7 @@ export default function GerantePage({ supabase, isAdmin, toast }: { supabase: Su
 
   const act = async (c: AccessCode, action: "desactiver" | "reactiver" | "liberer") => {
     try {
-      const u = await updateCode(supabase, c.id, action);
+      const u = await api.update(c.id, action);
       setCodes((l) => (l ?? []).map((x) => (x.id === u.id ? u : x)));
       toast(action === "desactiver" ? "Code désactivé : la personne n'a plus accès." : action === "reactiver" ? "Code réactivé." : "Code libéré : il peut être activé à nouveau.");
     } catch (e) { toast((e as Error).message); }
@@ -170,7 +192,7 @@ export default function GerantePage({ supabase, isAdmin, toast }: { supabase: Su
 
       {created && (
         <Card title={<span className="etiquette">QR code de {created.buyer_name}</span>} right={<button className="text-[13px] font-semibold text-doux" onClick={() => setCreated(null)}>Fermer</button>}>
-          <AccessCard c={created} toast={toast} />
+          <AccessCard c={created} toast={toast} mode={api.mode} />
         </Card>
       )}
 
@@ -199,7 +221,7 @@ export default function GerantePage({ supabase, isAdmin, toast }: { supabase: Su
                 </button>
                 {open && (
                   <div className="mt-3 space-y-2">
-                    {st !== "desactive" && <AccessCard c={c} toast={toast} />}
+                    {st !== "desactive" && <AccessCard c={c} toast={toast} mode={api.mode} />}
                     <div className="grid gap-2">
                       {st === "desactive"
                         ? <Button variant="soft" onClick={() => act(c, "reactiver")}>Réactiver ce code</Button>
@@ -214,5 +236,22 @@ export default function GerantePage({ supabase, isAdmin, toast }: { supabase: Su
         </ul>
       </Card>
     </div>
+  );
+}
+
+/** La gérante tape sa clé (si elle n'a pas ouvert son lien « clé gérante ») */
+function ClaimKeyCard({ onClaimKey }: { onClaimKey: (key: string) => Promise<string | null> }) {
+  const [key, setKey] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Card title={<span className="etiquette">Je suis la gérante</span>} subtitle="Tape ta clé gérante une seule fois sur ce téléphone.">
+      <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setMsg(await onClaimKey(key)); setBusy(false); }}>
+        <input className={cx(inputCls, "num uppercase tracking-[0.05em]")} value={key} onChange={(e) => setKey(e.target.value.toUpperCase())}
+          placeholder="GERANTE-XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" autoComplete="off" spellCheck={false} aria-label="Clé gérante" />
+        <Button type="submit" className="w-full" disabled={busy || key.trim().length < 10}>{busy ? "Vérification…" : "Ouvrir mon espace gérante"}</Button>
+      </form>
+      {msg && <p className="mt-2 text-[13px] text-foret" role="alert">{msg}</p>}
+    </Card>
   );
 }

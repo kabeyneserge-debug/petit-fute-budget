@@ -126,3 +126,13 @@ export async function claimAdminKey(sb: SupabaseClient, key: string): Promise<{ 
   const d = data as { ok: boolean; raison?: string };
   return d.ok ? { ok: true } : { ok: false, message: ADMIN_MESSAGES[d.raison ?? ""] ?? "Clé refusée." };
 }
+
+/** Espace gérante, version « comptes en ligne » */
+export function supabaseGeranteApi(sb: SupabaseClient) {
+  return {
+    mode: "compte" as const,
+    list: () => listCodes(sb),
+    create: (input: { name: string; contact: string; note: string }) => createCode(sb, input),
+    update: (id: string, action: "desactiver" | "reactiver" | "liberer") => updateCode(sb, id, action),
+  };
+}

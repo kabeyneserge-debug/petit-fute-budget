@@ -19,7 +19,8 @@ import { getSupabase } from "@/lib/supabase";
 import { withBase } from "@/lib/base-path";
 import { agentEndpoint } from "@/lib/agent-client";
 import { markBootReady } from "@/lib/boot-guard";
-import { claimAdminKey, clearAdminKey, clearPendingCode, getMyAccess, normalizeAdminKey, normalizeCode, pendingAdminKey, pendingCode, redeemCode, rememberAdminKey, rememberPendingCode, type MyAccess } from "@/lib/access";
+import { claimAdminKey, clearAdminKey, clearPendingCode, getMyAccess, normalizeAdminKey, normalizeCode, pendingAdminKey, pendingCode, redeemCode, rememberAdminKey, rememberPendingCode, supabaseGeranteApi, type MyAccess } from "@/lib/access";
+import { activateCode, cachedLicence, claimManagerKey, fetchLicence, hadBudgetBefore, LICENCE_URL, licenceGeranteApi, saveLicence, type Licence } from "@/lib/licence";
 import { isUniverse, MENU, routeFromQuery, routeHash, routeTab, sameRoute, type Route } from "@/lib/routes";
 import { PAGE_THEME, THEMES, usePageTheme, type Theme } from "@/lib/themes";
 import type { BudgetState } from "@/lib/types";
@@ -54,6 +55,13 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
   const [accessNonce, setAccessNonce] = useState(0);
   const [recovery, setRecovery] = useState(false);
   const toastRef = useRef<((text: string, tone?: "bravo" | "info") => void) | null>(null);
+  /* QR codes uniques par téléphone (sans compte) : actif dès que le serveur de codes est configuré */
+  const licenceMode = Boolean(LICENCE_URL) && !supabase && !demo;
+  const [licence, setLicence] = useState<Licence | null>(null);
+  const [licenceChecked, setLicenceChecked] = useState(false);
+  const [licenceMsg, setLicenceMsg] = useState<string | null>(null);
+  const [licenceBusy, setLicenceBusy] = useState(false);
+  const [licenceNonce, setLicenceNonce] = useState(0);
 
   /* ---------- Navigation : le menu principal d'abord, toujours ---------- */
   const [route, setRoute] = useState<Route>(MENU);
@@ -202,6 +210,62 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
     return () => { alive = false; };
   }, [supabase, userId, accessNonce]);
 
+  /* ---------- QR codes uniques par téléphone ---------- */
+  useEffect(() => {
+    if (!mounted || !licenceMode) return;
+    let alive = true;
+    let current = cachedLicence();
+    // Téléphone qui utilisait déjà l'app avant les QR codes : il garde son accès
+    if (!current && hadBudgetBefore()) {
+      current = { acces: true, gerante: false, code: null, statut: null, source: "ancien", verifie: "" };
+      saveLicence(current);
+    }
+    setLicence(current);
+    setLicenceChecked(true);
+    (async () => {
+      const ak = pendingAdminKey();
+      const pc = pendingCode();
+      if (ak || (pc && !current?.acces)) setLicenceBusy(true);
+      if (ak) {
+        const r = await claimManagerKey(ak);
+        clearAdminKey();
+        if (r.ok) toastRef.current?.("Espace gérante activé : tu peux créer les QR codes uniques.", "bravo");
+        else setLicenceMsg(r.message);
+      }
+      if (pc) {
+        clearPendingCode();
+        if (current?.acces) {
+          toastRef.current?.(`Ce téléphone a déjà accès : le code ${pc} n'a pas été utilisé, garde-le pour la personne.`);
+        } else {
+          const r = await activateCode(pc);
+          if (r.ok) toastRef.current?.(`Accès activé avec le code ${pc}. Bienvenue !`, "bravo");
+          else setLicenceMsg(r.message);
+        }
+      }
+      try {
+        const fresh = await fetchLicence(current);
+        if (!alive) return;
+        saveLicence(fresh);
+        setLicence(fresh);
+        if (!fresh.acces && fresh.statut === "revoked") setLicenceMsg("Ton code d'accès a été désactivé. Contacte Justine pour le réactiver.");
+      } catch { /* hors ligne : on garde le dernier état connu */ }
+      if (alive) setLicenceBusy(false);
+    })();
+    return () => { alive = false; };
+  }, [mounted, licenceMode, licenceNonce]);
+
+  const isAdmin = Boolean(access?.isAdmin || licence?.gerante);
+  const geranteApi = useMemo(() => (supabase ? supabaseGeranteApi(supabase) : licenceMode ? { mode: "telephone" as const, ...licenceGeranteApi } : null), [supabase, licenceMode]);
+  const claimKey = useCallback(async (key: string): Promise<string | null> => {
+    const k = normalizeAdminKey(key);
+    if (!k) return "La clé ressemble à GERANTE-XXXX-XXXX-XXXX-XXXX.";
+    const r = await claimManagerKey(k);
+    if (!r.ok) return r.message;
+    toastRef.current?.("Espace gérante activé : tu peux créer les QR codes uniques.", "bravo");
+    setLicenceNonce((n) => n + 1);
+    return null;
+  }, []);
+
   const hasAccess = Boolean(access?.hasAccess);
   useEffect(() => {
     if (!supabase) return;
@@ -306,7 +370,7 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
   // Un vrai écran s'affiche (menu, accueil, connexion, message) : le garde-fou de démarrage se retire
   const bootReady = mounted && authReady && (Boolean(supabase && !session) || recovery || Boolean(loadError) || Boolean(accessError)
-    || Boolean(access && !access.hasAccess) || (loaded && (!state || Boolean(report))));
+    || Boolean(access && !access.hasAccess) || (licenceMode && licenceChecked && !licence?.acces) || (loaded && (!state || Boolean(report))));
   useEffect(() => { if (bootReady) markBootReady(); }, [bootReady]);
 
   /* ---------- Écrans de démarrage ---------- */
@@ -320,6 +384,21 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
     return <AccessGate supabase={supabase} email={session?.user.email ?? null}
       message={accessError ?? (access.codeStatus === "revoked" ? "Ton code d'accès a été désactivé. Contacte Justine pour le réactiver." : null)}
       onActivated={() => { setAccessError(null); setAccessNonce((n) => n + 1); }} onSignOut={() => supabase.auth.signOut()} />;
+  }
+  if (licenceMode && !licenceChecked) return <Splash />;
+  if (licenceMode && !licence?.acces) {
+    return <LicenceGate busy={licenceBusy} message={licenceMsg}
+      onSubmit={async (value) => {
+        const key = normalizeAdminKey(value);
+        const code = key ? null : normalizeCode(value);
+        if (!key && !code) return "Le code ressemble à PFB-XXXX-XXXX (8 lettres ou chiffres après PFB).";
+        const r = key ? await claimManagerKey(key) : await activateCode(code!);
+        if (!r.ok) return r.message;
+        setLicenceMsg(null);
+        try { const fresh = await fetchLicence(licence); saveLicence(fresh); setLicence(fresh); } catch { return "Activé, mais la connexion a coupé : rouvre l'app."; }
+        toast(key ? "Espace gérante activé." : "Accès activé. Bienvenue !", "bravo");
+        return null;
+      }} />;
   }
   if (loadError) return <Splash message={loadError} onRetry={() => setRepo(repo && (repo.kind === "local" ? new LocalRepository() : new SupabaseRepository(supabase!, userId!)))} />;
   if (!loaded) return <Splash />;
@@ -346,7 +425,7 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
 
       <main className="px-4 pb-32 pt-1">
         {route.view === "menu" && (
-          <MainMenu {...viewProps} open={open} isAdmin={Boolean(access?.isAdmin)} footer={!demo ? <InstallBanner onOpen={() => setInstallOpen(true)} /> : undefined} />
+          <MainMenu {...viewProps} open={open} isAdmin={isAdmin} footer={!demo ? <InstallBanner onOpen={() => setInstallOpen(true)} /> : undefined} />
         )}
         {isUniverse(route.view) && (
           <UniversePage key={route.view} {...viewProps} universe={route.view} tab={routeTab(route)} onTab={setTab} onBack={goMenu} open={open} />
@@ -358,7 +437,7 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
         )}
         {route.view === "bilan" && (
           <ReviewView {...viewProps} initialTab={routeTab(route)} onTabChange={setTab}
-            gerante={{ supabase, isAdmin: Boolean(access?.isAdmin) }} account={{
+            gerante={{ api: geranteApi, isAdmin, onClaimKey: licenceMode ? claimKey : undefined }} account={{
             mode: supabase ? "supabase" : "local",
             demo,
             onOpenInstall: () => setInstallOpen(true),
@@ -387,7 +466,8 @@ export default function PetitFuteBudgetApp({ demo = false }: { demo?: boolean })
             notifications: notif,
             onEnableNotifications: async () => setNotif(await requestNotifications()),
             // Gérante : toujours ; en mode local (comptes pas encore branchés) : pour présenter l'espace
-            onOpenGerante: access?.isAdmin || (!supabase && !demo) ? () => open({ view: "bilan", tab: "gerante" }) : undefined,
+            onOpenGerante: isAdmin || licenceMode ? () => open({ view: "bilan", tab: "gerante" }) : undefined,
+            geranteActive: isAdmin,
           }} />
         )}
       </main>
@@ -528,6 +608,35 @@ function AccessGate({ supabase, email, message, onActivated, onSignOut }: { supa
       {msg && <p className="mt-3 rounded-xl bg-white px-3 py-2 text-[13px] leading-snug text-foret" role="alert">{msg}</p>}
       <p className="mt-6 text-[12px] text-doux">Chaque code ne s&apos;active qu&apos;une seule fois, sur un seul compte. Pas de code ? Demande-le à Justine. Gérante : tape ici ta clé gérante.</p>
       <button onClick={onSignOut} className="mt-4 text-left text-[13px] font-semibold text-sauge-fonce">Connecté avec {email ?? "ce compte"} · changer de compte</button>
+    </div>
+  );
+}
+
+/** Écran « Active ton accès » : QR codes par téléphone, sans compte */
+function LicenceGate({ busy, message, onSubmit }: { busy: boolean; message: string | null; onSubmit: (value: string) => Promise<string | null> }) {
+  usePageTheme("lavande");
+  const [value, setValue] = useState("");
+  const [sending, setSending] = useState(false);
+  const [msg, setMsg] = useState<string | null>(message);
+  useEffect(() => setMsg(message), [message]);
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center bg-menthe px-6 py-10">
+      <Logo size={56} />
+      <h1 className="titre mt-5 text-[26px] font-semibold leading-tight text-foret">Bienvenue dans Petit Futé Budget</h1>
+      {busy ? (
+        <p className="mt-3 rounded-xl bg-white px-3 py-3 text-[15px] font-semibold text-sauge-fonce">Activation de ton code en cours…</p>
+      ) : (
+        <>
+          <p className="mt-2 text-[15px] leading-relaxed text-doux">Pour ouvrir l&apos;app, scanne le <b>QR code personnel</b> que tu as reçu avec l&apos;appareil photo du téléphone, ou tape ton code ci-dessous.</p>
+          <form className="mt-6 space-y-2" onSubmit={async (e) => { e.preventDefault(); setSending(true); setMsg(await onSubmit(value)); setSending(false); }}>
+            <input className={cx(inputCls, "num h-14 text-center text-[20px] font-bold uppercase tracking-[0.08em]")} value={value} onChange={(e) => setValue(e.target.value.toUpperCase())}
+              placeholder="PFB-XXXX-XXXX" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={32} aria-label="Code d'accès" />
+            <Button type="submit" className="w-full" disabled={sending || value.trim().length < 8}>{sending ? "Vérification…" : "Activer mon accès"}</Button>
+          </form>
+        </>
+      )}
+      {msg && !busy && <p className="mt-3 rounded-xl bg-white px-3 py-2 text-[13px] leading-snug text-foret" role="alert">{msg}</p>}
+      <p className="mt-6 text-[12px] leading-relaxed text-doux">Chaque code ne s&apos;active qu&apos;une seule fois, sur un seul téléphone. Pas de code ? Demande-le à Justine. Gérante : tape ici ta clé gérante.</p>
     </div>
   );
 }
